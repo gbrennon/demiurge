@@ -1,0 +1,37 @@
+# demiurge — Multi-Agent PR Review Orchestrator
+
+> *"The Demiurge: an overarching entity that evaluates, transforms, and elevates raw code into architectural purity."*
+
+demiurge is an autonomous, multi-agent pull request review orchestrator built
+    in Rust.
+
+Inspired by the cosmic entity in *Æon Flux*, demiurge transforms standard
+    single-pass code reviews into a structured, multi-turn, multi-phase
+    review lifecycle.
+
+Instead of shallow syntax checking, demiurge deploys a specialized sub-agent
+    engineering squad responsible to review pull requests, manage issues and
+    suggestions.
+
+Sub-agents will:
+- plan a review
+- search for bugs, security flaws and architectural violations
+- analyze quality of code
+
+---
+
+## Audiovisual inspiration & Conceptual Architecture
+
+In *Æon Flux*, the **Demiurge** represents a higher-dimensional force capable
+    of evaluating complex reality and bringing about fundamental transformation.
+
+demiurge applies this concept to software engineering governance.
+
+It treats pull requests not as static code diffs, but as evolving iterations of
+    state.
+
+Through multi-turn analysis, demiurge ensures that issues raised in early turns
+    are actively tracked across commits—marking findings as:
+- new
+- resolved
+- regressed
