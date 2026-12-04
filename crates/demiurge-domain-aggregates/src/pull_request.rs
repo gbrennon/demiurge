@@ -30,34 +30,23 @@ impl PullRequest {
         }
     }
 
-    pub fn submit_review(self, review: Review) -> Result<Self, DomainError> {
-        match self
+    pub fn submit_review(&self, review: Review) -> Result<Self, DomainError> {
+        if self
             .reviews
             .iter()
-            .find(|existing| existing.id() == review.id())
+            .any(|existing| existing.id() == review.id())
         {
-            Some(_) => Err(DomainError::DUPLICATE_REVIEW_ID),
-            None => {
-                let Self {
-                    id,
-                    title,
-                    source_branch,
-                    target_branch,
-                    head_commit,
-                    reviews,
-                } = self;
-                let reviews = reviews.into_iter().chain([review]).collect();
-
-                Ok(Self {
-                    id,
-                    title,
-                    source_branch,
-                    target_branch,
-                    head_commit,
-                    reviews,
-                })
-            }
+            return Err(DomainError::DUPLICATE_REVIEW_ID);
         }
+
+        Ok(Self {
+            id: self.id.clone(),
+            title: self.title.clone(),
+            source_branch: self.source_branch.clone(),
+            target_branch: self.target_branch.clone(),
+            head_commit: self.head_commit.clone(),
+            reviews: self.reviews.iter().cloned().chain([review]).collect(),
+        })
     }
 
     pub fn review(&self, id: &ReviewId) -> Option<&Review> {
@@ -120,5 +109,20 @@ mod tests {
             pull_request.submit_review(review("review-1")),
             Err(demiurge_domain_errors::DomainError::DUPLICATE_REVIEW_ID)
         );
+    }
+
+    #[test]
+    fn preserves_the_pull_request_after_rejecting_a_duplicate_review() {
+        let pull_request = pull_request()
+            .submit_review(review("review-1"))
+            .expect("first review should be accepted");
+
+        let result = pull_request.submit_review(review("review-1"));
+
+        assert_eq!(
+            result,
+            Err(demiurge_domain_errors::DomainError::DUPLICATE_REVIEW_ID)
+        );
+        assert_eq!(pull_request.reviews().len(), 1);
     }
 }
