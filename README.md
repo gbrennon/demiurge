@@ -30,8 +30,11 @@ demiurge applies this concept to software engineering governance.
 It treats pull requests not as static code diffs, but as evolving iterations of
     state.
 
-Through multi-turn analysis, demiurge ensures that issues raised in early turns
-    are actively tracked across commits—marking findings as:
+Through multi-turn analysis, demiurge tracks findings across review turns
+and updates their status as:
 - new
 - resolved
 - regressed
+
+Users can convert non-blocking findings into issues or dismiss them. Blocking
+findings remain active until resolved.
