@@ -44,3 +44,16 @@ and updates their status as:
 
 Users can convert non-blocking findings into issues or dismiss them. Blocking
 findings remain active until resolved.
+
+## Domain workspace
+
+The domain model is organized as independently reviewable workspace crates:
+
+- `demiurge-domain-errors` defines domain failures.
+- `demiurge-domain-value-objects` defines validated domain values.
+- `demiurge-domain-entities` defines entities owned by aggregates.
+- `demiurge-domain-aggregates` defines aggregate roots and lifecycle behavior.
+
+Dependencies point inward from aggregates to entities, value objects, and errors.
+The domain crates contain business behavior only; persistence, transport, CLI,
+and agent integrations belong in outer layers.
