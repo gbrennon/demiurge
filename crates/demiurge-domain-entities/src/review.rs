@@ -25,43 +25,38 @@ impl Review {
     }
 
     pub fn add_finding(&self, finding: ReviewFinding) -> Result<Self, DomainError> {
-        if self
+        match self
             .findings
             .iter()
-            .any(|existing| existing.id() == finding.id())
+            .find(|existing| existing.id() == finding.id())
         {
-            return Err(DomainError::DUPLICATE_FINDING_ID);
+            Some(_) => Err(DomainError::DUPLICATE_FINDING_ID),
+            None => Ok(Self {
+                id: self.id.clone(),
+                reviewer: self.reviewer.clone(),
+                verdict: self.verdict,
+                findings: self.findings.iter().cloned().chain([finding]).collect(),
+            }),
         }
-
-        Ok(Self {
-            id: self.id.clone(),
-            reviewer: self.reviewer.clone(),
-            verdict: self.verdict,
-            findings: self.findings.iter().cloned().chain([finding]).collect(),
-        })
     }
 
     pub fn resolve_finding(&self, id: &FindingId) -> Result<Self, DomainError> {
-        if !self.findings.iter().any(|finding| finding.id() == id) {
-            return Err(DomainError::FINDING_NOT_FOUND);
+        match self.findings.iter().find(|finding| finding.id() == id) {
+            None => Err(DomainError::FINDING_NOT_FOUND),
+            Some(_) => Ok(Self {
+                id: self.id.clone(),
+                reviewer: self.reviewer.clone(),
+                verdict: self.verdict,
+                findings: self
+                    .findings
+                    .iter()
+                    .map(|finding| match finding.id() == id {
+                        true => finding.clone().resolve(),
+                        false => finding.clone(),
+                    })
+                    .collect(),
+            }),
         }
-
-        Ok(Self {
-            id: self.id.clone(),
-            reviewer: self.reviewer.clone(),
-            verdict: self.verdict,
-            findings: self
-                .findings
-                .iter()
-                .map(|finding| {
-                    if finding.id() == id {
-                        finding.clone().resolve()
-                    } else {
-                        finding.clone()
-                    }
-                })
-                .collect(),
-        })
     }
 
     pub fn submit_verdict(self, verdict: ReviewVerdict) -> Self {
