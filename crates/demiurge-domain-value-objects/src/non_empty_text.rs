@@ -6,11 +6,10 @@ pub struct NonEmptyText(String);
 impl NonEmptyText {
     pub fn new(value: impl Into<String>) -> Result<Self, DomainError> {
         let value = value.into();
-        if value.trim().is_empty() {
-            return Err(DomainError::EMPTY_TEXT);
+        match value.trim().is_empty() {
+            true => Err(DomainError::EMPTY_TEXT),
+            false => Ok(Self(value)),
         }
-
-        Ok(Self(value))
     }
 
     pub fn as_str(&self) -> &str {
