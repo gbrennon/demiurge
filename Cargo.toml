@@ -4,7 +4,10 @@ version = "0.1.0"
 edition = "2024"
 
 [workspace]
-members = ["crates/demiurge-domain-errors"]
+members = [
+    "crates/demiurge-domain-errors",
+    "crates/demiurge-domain-value-objects",
+]
 resolver = "3"
 
 [dependencies]
