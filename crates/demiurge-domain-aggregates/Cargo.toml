@@ -1,0 +1,12 @@
+[package]
+name = "demiurge-domain-aggregates"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+demiurge-domain-errors = { path = "../demiurge-domain-errors" }
+demiurge-domain-entities = { path = "../demiurge-domain-entities" }
+demiurge-domain-value-objects = { path = "../demiurge-domain-value-objects" }
