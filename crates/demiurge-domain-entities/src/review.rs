@@ -24,7 +24,7 @@ impl Review {
         &self.id
     }
 
-    pub fn add_finding(self, finding: ReviewFinding) -> Result<Self, DomainError> {
+    pub fn add_finding(&self, finding: ReviewFinding) -> Result<Self, DomainError> {
         if self
             .findings
             .iter()
@@ -33,49 +33,34 @@ impl Review {
             return Err(DomainError::DUPLICATE_FINDING_ID);
         }
 
-        let Self {
-            id,
-            reviewer,
-            verdict,
-            findings,
-        } = self;
-        let findings = findings.into_iter().chain([finding]).collect();
-
         Ok(Self {
-            id,
-            reviewer,
-            verdict,
-            findings,
+            id: self.id.clone(),
+            reviewer: self.reviewer.clone(),
+            verdict: self.verdict,
+            findings: self.findings.iter().cloned().chain([finding]).collect(),
         })
     }
 
-    pub fn resolve_finding(self, id: &FindingId) -> Result<Self, DomainError> {
+    pub fn resolve_finding(&self, id: &FindingId) -> Result<Self, DomainError> {
         if !self.findings.iter().any(|finding| finding.id() == id) {
             return Err(DomainError::FINDING_NOT_FOUND);
         }
 
-        let Self {
-            id: review_id,
-            reviewer,
-            verdict,
-            findings,
-        } = self;
-        let findings = findings
-            .into_iter()
-            .map(|finding| {
-                if finding.id() == id {
-                    finding.resolve()
-                } else {
-                    finding
-                }
-            })
-            .collect();
-
         Ok(Self {
-            id: review_id,
-            reviewer,
-            verdict,
-            findings,
+            id: self.id.clone(),
+            reviewer: self.reviewer.clone(),
+            verdict: self.verdict,
+            findings: self
+                .findings
+                .iter()
+                .map(|finding| {
+                    if finding.id() == id {
+                        finding.clone().resolve()
+                    } else {
+                        finding.clone()
+                    }
+                })
+                .collect(),
         })
     }
 
@@ -165,5 +150,37 @@ mod tests {
             submitted,
             review().submit_verdict(ReviewVerdict::APPROVED)
         );
+    }
+
+    #[test]
+    fn preserves_the_review_after_rejecting_a_duplicate_finding() {
+        let submitted_review = review()
+            .add_finding(finding("finding-1"))
+            .expect("first finding should be accepted");
+
+        let result = submitted_review.add_finding(finding("finding-1"));
+
+        assert_eq!(
+            result,
+            Err(demiurge_domain_errors::DomainError::DUPLICATE_FINDING_ID)
+        );
+        assert_eq!(
+            submitted_review,
+            review().add_finding(finding("finding-1")).unwrap()
+        );
+    }
+
+    #[test]
+    fn preserves_the_review_after_rejecting_an_unknown_finding_resolution() {
+        let original_review = review();
+        let id = FindingId::new("missing").expect("identifier should be valid");
+
+        let result = original_review.resolve_finding(&id);
+
+        assert_eq!(
+            result,
+            Err(demiurge_domain_errors::DomainError::FINDING_NOT_FOUND)
+        );
+        assert_eq!(original_review, review());
     }
 }
