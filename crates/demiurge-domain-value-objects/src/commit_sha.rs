@@ -8,11 +8,10 @@ impl CommitSha {
         let value = value.into();
         let is_hex =
             !value.is_empty() && value.chars().all(|character| character.is_ascii_hexdigit());
-        if !is_hex {
-            return Err(DomainError::INVALID_COMMIT_SHA);
+        match is_hex {
+            true => Ok(Self(value)),
+            false => Err(DomainError::INVALID_COMMIT_SHA),
         }
-
-        Ok(Self(value))
     }
 
     pub fn as_str(&self) -> &str {

@@ -6,11 +6,10 @@ pub struct BranchName(String);
 impl BranchName {
     pub fn new(value: impl Into<String>) -> Result<Self, DomainError> {
         let value = value.into();
-        if value.trim().is_empty() {
-            return Err(DomainError::INVALID_BRANCH_NAME);
+        match value.trim().is_empty() {
+            true => Err(DomainError::INVALID_BRANCH_NAME),
+            false => Ok(Self(value)),
         }
-
-        Ok(Self(value))
     }
 
     pub fn as_str(&self) -> &str {
