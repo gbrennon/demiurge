@@ -1,12 +1,12 @@
 # demiurge — Multi-Agent PR Review Orchestrator
 
-> *"The Demiurge: an overarching entity that evaluates, transforms, and
-> elevates raw code into architectural purity."*
-
 > [!NOTE]
 > If you are viewing this repository elsewhere, please be aware that it may be
 > a read-only mirror. The original repository lives on Codeberg:
 > [https://codeberg.org/gbrennon/demiurge](https://codeberg.org/gbrennon/demiurge).
+
+> *"The Demiurge: an overarching entity that evaluates, transforms, and
+> elevates raw code into architectural purity."*
 
 demiurge is an autonomous, multi-agent pull request review orchestrator built
     in Rust.
