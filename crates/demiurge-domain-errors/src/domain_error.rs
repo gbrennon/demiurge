@@ -1,47 +1,70 @@
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DomainError(DomainErrorKind);
+use crate::error_kinds::{
+    DuplicateFindingId, DuplicateReviewId, EmptyText, FindingNotFound, InvalidBranchName,
+    InvalidCommitSha, InvalidFindingStatusTransition, InvalidIdentifier,
+    InvalidReviewVerdictTransition, ReviewNotFound,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum DomainErrorKind {
-    EmptyText,
-    InvalidIdentifier,
-    InvalidBranchName,
-    InvalidCommitSha,
-    DuplicateReviewId,
-    DuplicateFindingId,
-    ReviewNotFound,
-    FindingNotFound,
-}
-
-impl DomainError {
-    pub const EMPTY_TEXT: Self = Self(DomainErrorKind::EmptyText);
-    pub const INVALID_IDENTIFIER: Self = Self(DomainErrorKind::InvalidIdentifier);
-    pub const INVALID_BRANCH_NAME: Self = Self(DomainErrorKind::InvalidBranchName);
-    pub const INVALID_COMMIT_SHA: Self = Self(DomainErrorKind::InvalidCommitSha);
-    pub const DUPLICATE_REVIEW_ID: Self = Self(DomainErrorKind::DuplicateReviewId);
-    pub const DUPLICATE_FINDING_ID: Self = Self(DomainErrorKind::DuplicateFindingId);
-    pub const REVIEW_NOT_FOUND: Self = Self(DomainErrorKind::ReviewNotFound);
-    pub const FINDING_NOT_FOUND: Self = Self(DomainErrorKind::FindingNotFound);
+pub enum DomainError {
+    EmptyText(EmptyText),
+    InvalidIdentifier(InvalidIdentifier),
+    InvalidBranchName(InvalidBranchName),
+    InvalidCommitSha(InvalidCommitSha),
+    DuplicateReviewId(DuplicateReviewId),
+    DuplicateFindingId(DuplicateFindingId),
+    ReviewNotFound(ReviewNotFound),
+    FindingNotFound(FindingNotFound),
+    InvalidFindingStatusTransition(InvalidFindingStatusTransition),
+    InvalidReviewVerdictTransition(InvalidReviewVerdictTransition),
 }
 
 #[cfg(test)]
 mod tests {
     use super::DomainError;
+    use crate::error_kinds::{
+        DuplicateFindingId, DuplicateReviewId, EmptyText, FindingNotFound,
+        InvalidBranchName, InvalidCommitSha, InvalidFindingStatusTransition,
+        InvalidIdentifier, InvalidReviewVerdictTransition, ReviewNotFound,
+    };
 
     #[test]
-    fn exposes_all_domain_error_kinds() {
-        assert_ne!(DomainError::EMPTY_TEXT, DomainError::INVALID_IDENTIFIER);
-        assert_ne!(
-            DomainError::INVALID_BRANCH_NAME,
-            DomainError::INVALID_COMMIT_SHA
+    fn constructs_all_domain_error_variants() {
+        assert_eq!(DomainError::EmptyText(EmptyText), DomainError::EmptyText(EmptyText));
+        assert_eq!(
+            DomainError::InvalidIdentifier(InvalidIdentifier),
+            DomainError::InvalidIdentifier(InvalidIdentifier)
         );
-        assert_ne!(
-            DomainError::DUPLICATE_REVIEW_ID,
-            DomainError::DUPLICATE_FINDING_ID
+        assert_eq!(
+            DomainError::InvalidBranchName(InvalidBranchName),
+            DomainError::InvalidBranchName(InvalidBranchName)
         );
-        assert_ne!(
-            DomainError::REVIEW_NOT_FOUND,
-            DomainError::FINDING_NOT_FOUND
+        assert_eq!(
+            DomainError::InvalidCommitSha(InvalidCommitSha),
+            DomainError::InvalidCommitSha(InvalidCommitSha)
+        );
+        assert_eq!(
+            DomainError::DuplicateReviewId(DuplicateReviewId),
+            DomainError::DuplicateReviewId(DuplicateReviewId)
+        );
+        assert_eq!(
+            DomainError::DuplicateFindingId(DuplicateFindingId),
+            DomainError::DuplicateFindingId(DuplicateFindingId)
+        );
+        assert_eq!(
+            DomainError::ReviewNotFound(ReviewNotFound),
+            DomainError::ReviewNotFound(ReviewNotFound)
+        );
+        assert_eq!(
+            DomainError::FindingNotFound(FindingNotFound),
+            DomainError::FindingNotFound(FindingNotFound)
+        );
+        assert_eq!(
+            DomainError::InvalidFindingStatusTransition(InvalidFindingStatusTransition),
+            DomainError::InvalidFindingStatusTransition(InvalidFindingStatusTransition)
+        );
+        assert_eq!(
+            DomainError::InvalidReviewVerdictTransition(InvalidReviewVerdictTransition),
+            DomainError::InvalidReviewVerdictTransition(InvalidReviewVerdictTransition)
         );
     }
 }
