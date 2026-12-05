@@ -22,14 +22,17 @@ pub enum DomainError {
 mod tests {
     use super::DomainError;
     use crate::error_kinds::{
-        DuplicateFindingId, DuplicateReviewId, EmptyText, FindingNotFound,
-        InvalidBranchName, InvalidCommitSha, InvalidFindingStatusTransition,
-        InvalidIdentifier, InvalidReviewVerdictTransition, ReviewNotFound,
+        DuplicateFindingId, DuplicateReviewId, EmptyText, FindingNotFound, InvalidBranchName,
+        InvalidCommitSha, InvalidFindingStatusTransition, InvalidIdentifier,
+        InvalidReviewVerdictTransition, ReviewNotFound,
     };
 
     #[test]
     fn constructs_all_domain_error_variants() {
-        assert_eq!(DomainError::EmptyText(EmptyText), DomainError::EmptyText(EmptyText));
+        assert_eq!(
+            DomainError::EmptyText(EmptyText),
+            DomainError::EmptyText(EmptyText)
+        );
         assert_eq!(
             DomainError::InvalidIdentifier(InvalidIdentifier),
             DomainError::InvalidIdentifier(InvalidIdentifier)
