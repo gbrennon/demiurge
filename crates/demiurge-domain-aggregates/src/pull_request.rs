@@ -1,5 +1,5 @@
-use demiurge_domain_errors::{DomainError, DuplicateReviewId, ReviewNotFound};
 use demiurge_domain_entities::Review;
+use demiurge_domain_errors::{DomainError, DuplicateReviewId, ReviewNotFound};
 use demiurge_domain_value_objects::{
     BranchName, CommitSha, FindingId, NonEmptyText, PullRequestId, ReviewId, ReviewVerdict,
 };
@@ -264,7 +264,10 @@ mod tests {
         );
 
         assert_eq!(updated, expected);
-        assert_eq!(original, aggregate_with_review(review_with_finding("review-1")));
+        assert_eq!(
+            original,
+            aggregate_with_review(review_with_finding("review-1"))
+        );
     }
 
     #[test]
@@ -355,7 +358,10 @@ mod tests {
                 demiurge_domain_errors::FindingNotFound,
             ))
         );
-        assert_eq!(original, aggregate_with_review(review_with_finding("review-1")));
+        assert_eq!(
+            original,
+            aggregate_with_review(review_with_finding("review-1"))
+        );
     }
 
     #[test]
@@ -367,11 +373,16 @@ mod tests {
 
         assert_eq!(
             original.regress_finding(&review_id, &finding_id, reason),
-            Err(demiurge_domain_errors::DomainError::InvalidFindingStatusTransition(
-                demiurge_domain_errors::InvalidFindingStatusTransition,
-            ))
+            Err(
+                demiurge_domain_errors::DomainError::InvalidFindingStatusTransition(
+                    demiurge_domain_errors::InvalidFindingStatusTransition,
+                )
+            )
         );
-        assert_eq!(original, aggregate_with_review(review_with_finding("review-1")));
+        assert_eq!(
+            original,
+            aggregate_with_review(review_with_finding("review-1"))
+        );
     }
 
     #[test]
@@ -385,9 +396,11 @@ mod tests {
 
         assert_eq!(
             original.submit_verdict(&review_id, ReviewVerdict::COMMENTED),
-            Err(demiurge_domain_errors::DomainError::InvalidReviewVerdictTransition(
-                demiurge_domain_errors::InvalidReviewVerdictTransition,
-            ))
+            Err(
+                demiurge_domain_errors::DomainError::InvalidReviewVerdictTransition(
+                    demiurge_domain_errors::InvalidReviewVerdictTransition,
+                )
+            )
         );
         assert_eq!(
             original,
