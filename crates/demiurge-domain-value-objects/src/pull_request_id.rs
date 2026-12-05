@@ -1,4 +1,4 @@
-use demiurge_domain_errors::DomainError;
+use demiurge_domain_errors::{DomainError, InvalidIdentifier};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct PullRequestId(String);
@@ -7,7 +7,7 @@ impl PullRequestId {
     pub fn new(value: impl Into<String>) -> Result<Self, DomainError> {
         let value = value.into();
         match value.trim().is_empty() {
-            true => Err(DomainError::INVALID_IDENTIFIER),
+            true => Err(DomainError::InvalidIdentifier(InvalidIdentifier)),
             false => Ok(Self(value)),
         }
     }
@@ -20,7 +20,7 @@ impl PullRequestId {
 #[cfg(test)]
 mod tests {
     use super::PullRequestId;
-    use demiurge_domain_errors::DomainError;
+    use demiurge_domain_errors::{DomainError, InvalidIdentifier};
 
     #[test]
     fn accepts_non_empty_identifier() {
@@ -33,7 +33,7 @@ mod tests {
     fn rejects_empty_identifier() {
         assert_eq!(
             PullRequestId::new(" "),
-            Err(DomainError::INVALID_IDENTIFIER)
+            Err(DomainError::InvalidIdentifier(InvalidIdentifier))
         );
     }
 }

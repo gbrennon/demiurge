@@ -1,4 +1,4 @@
-use demiurge_domain_errors::DomainError;
+use demiurge_domain_errors::{DomainError, InvalidCommitSha};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommitSha(String);
@@ -10,7 +10,7 @@ impl CommitSha {
             !value.is_empty() && value.chars().all(|character| character.is_ascii_hexdigit());
         match is_hex {
             true => Ok(Self(value)),
-            false => Err(DomainError::INVALID_COMMIT_SHA),
+            false => Err(DomainError::InvalidCommitSha(InvalidCommitSha)),
         }
     }
 
@@ -22,7 +22,7 @@ impl CommitSha {
 #[cfg(test)]
 mod tests {
     use super::CommitSha;
-    use demiurge_domain_errors::DomainError;
+    use demiurge_domain_errors::{DomainError, InvalidCommitSha};
 
     #[test]
     fn accepts_hexadecimal_commit_sha() {
@@ -35,7 +35,7 @@ mod tests {
     fn rejects_non_hexadecimal_commit_sha() {
         assert_eq!(
             CommitSha::new("not-a-sha"),
-            Err(DomainError::INVALID_COMMIT_SHA)
+            Err(DomainError::InvalidCommitSha(InvalidCommitSha))
         );
     }
 }
