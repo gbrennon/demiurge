@@ -1,5 +1,7 @@
-use demiurge_domain_errors::DomainError;
-use demiurge_domain_value_objects::{FindingId, ReviewId, ReviewVerdict, ReviewerId};
+use demiurge_domain_errors::{DomainError, DuplicateFindingId, FindingNotFound};
+use demiurge_domain_value_objects::{
+    FindingId, NonEmptyText, ReviewId, ReviewVerdict, ReviewerId,
+};
 use crate::ReviewFinding;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,7 +32,7 @@ impl Review {
             .iter()
             .find(|existing| existing.id() == finding.id())
         {
-            Some(_) => Err(DomainError::DUPLICATE_FINDING_ID),
+            Some(_) => Err(DomainError::DuplicateFindingId(DuplicateFindingId)),
             None => Ok(Self {
                 id: self.id.clone(),
                 reviewer: self.reviewer.clone(),
@@ -42,7 +44,7 @@ impl Review {
 
     pub fn resolve_finding(&self, id: &FindingId) -> Result<Self, DomainError> {
         match self.findings.iter().find(|finding| finding.id() == id) {
-            None => Err(DomainError::FINDING_NOT_FOUND),
+            None => Err(DomainError::FindingNotFound(FindingNotFound)),
             Some(_) => Ok(Self {
                 id: self.id.clone(),
                 reviewer: self.reviewer.clone(),
@@ -58,9 +60,39 @@ impl Review {
             }),
         }
     }
+    pub fn regress_finding(
+        &self,
+        id: &FindingId,
+        reason: NonEmptyText,
+    ) -> Result<Self, DomainError> {
+        match self.findings.iter().find(|finding| finding.id() == id) {
+            None => Err(DomainError::FindingNotFound(FindingNotFound)),
+            Some(_) => Ok(Self {
+                id: self.id.clone(),
+                reviewer: self.reviewer.clone(),
+                verdict: self.verdict,
+                findings: self
+                    .findings
+                    .iter()
+                    .map(|finding| match finding.id() == id {
+                        true => finding.clone().regress(reason.clone()),
+                        false => Ok(finding.clone()),
+                    })
+                    .collect::<Result<_, _>>()?,
+            }),
+        }
+    }
 
-    pub fn submit_verdict(self, verdict: ReviewVerdict) -> Self {
-        Self { verdict, ..self }
+    pub fn submit_verdict(
+        &self,
+        verdict: ReviewVerdict,
+    ) -> Result<Self, DomainError> {
+        Ok(Self {
+            id: self.id.clone(),
+            reviewer: self.reviewer.clone(),
+            verdict: self.verdict.transition_to(verdict)?,
+            findings: self.findings.clone(),
+        })
     }
 }
 
@@ -112,7 +144,9 @@ mod tests {
 
         assert_eq!(
             review.add_finding(finding("finding-1")),
-            Err(demiurge_domain_errors::DomainError::DUPLICATE_FINDING_ID)
+            Err(demiurge_domain_errors::DomainError::DuplicateFindingId(
+                demiurge_domain_errors::DuplicateFindingId,
+            ))
         );
     }
 
@@ -133,19 +167,98 @@ mod tests {
 
         assert_eq!(
             review.resolve_finding(&id),
-            Err(demiurge_domain_errors::DomainError::FINDING_NOT_FOUND)
+            Err(demiurge_domain_errors::DomainError::FindingNotFound(
+                demiurge_domain_errors::FindingNotFound,
+            ))
         );
+    }
+    #[test]
+    fn regresses_a_resolved_finding_with_its_reason() {
+        let review = review()
+            .add_finding(finding("finding-1"))
+            .expect("finding should be accepted")
+            .resolve_finding(&FindingId::new("finding-1").expect("identifier should be valid"))
+            .expect("finding should be resolved");
+        let id = FindingId::new("finding-1").expect("identifier should be valid");
+        let reason = NonEmptyText::new("the issue returned").expect("reason should be valid");
+
+        assert!(review.regress_finding(&id, reason).is_ok());
+    }
+
+    #[test]
+    fn rejects_regression_of_an_open_finding_without_mutating_the_review() {
+        let original_review = review()
+            .add_finding(finding("finding-1"))
+            .expect("finding should be accepted");
+        let id = FindingId::new("finding-1").expect("identifier should be valid");
+        let reason = NonEmptyText::new("the issue returned").expect("reason should be valid");
+
+        let result = original_review.regress_finding(&id, reason);
+
+        assert_eq!(
+            result,
+            Err(demiurge_domain_errors::DomainError::InvalidFindingStatusTransition(
+                demiurge_domain_errors::InvalidFindingStatusTransition,
+            ))
+        );
+        assert_eq!(original_review, review().add_finding(finding("finding-1")).unwrap());
+    }
+
+    #[test]
+    fn rejects_regression_of_an_unknown_finding_without_mutating_the_review() {
+        let original_review = review();
+        let id = FindingId::new("missing").expect("identifier should be valid");
+        let reason = NonEmptyText::new("the issue returned").expect("reason should be valid");
+
+        let result = original_review.regress_finding(&id, reason);
+
+        assert_eq!(
+            result,
+            Err(demiurge_domain_errors::DomainError::FindingNotFound(
+                demiurge_domain_errors::FindingNotFound,
+            ))
+        );
+        assert_eq!(original_review, review());
     }
 
     #[test]
     fn changes_and_returns_the_verdict() {
-        let submitted = review().submit_verdict(ReviewVerdict::APPROVED);
+        let submitted = review()
+            .submit_verdict(ReviewVerdict::APPROVED)
+            .expect("pending reviews should accept a verdict");
 
         assert_eq!(
             submitted,
-            review().submit_verdict(ReviewVerdict::APPROVED)
+            review()
+                .submit_verdict(ReviewVerdict::APPROVED)
+                .expect("pending reviews should accept a verdict")
         );
     }
+
+    #[test]
+    fn rejects_pending_to_pending_verdict_submission() {
+        assert_eq!(
+            review().submit_verdict(ReviewVerdict::PENDING),
+            Err(demiurge_domain_errors::DomainError::InvalidReviewVerdictTransition(
+                demiurge_domain_errors::InvalidReviewVerdictTransition,
+            ))
+        );
+    }
+
+    #[test]
+    fn rejects_terminal_verdict_replacement() {
+        let submitted = review()
+            .submit_verdict(ReviewVerdict::APPROVED)
+            .expect("pending reviews should accept a verdict");
+
+        assert_eq!(
+            submitted.submit_verdict(ReviewVerdict::COMMENTED),
+            Err(demiurge_domain_errors::DomainError::InvalidReviewVerdictTransition(
+                demiurge_domain_errors::InvalidReviewVerdictTransition,
+            ))
+        );
+    }
+
 
     #[test]
     fn preserves_the_review_after_rejecting_a_duplicate_finding() {
@@ -157,7 +270,9 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(demiurge_domain_errors::DomainError::DUPLICATE_FINDING_ID)
+            Err(demiurge_domain_errors::DomainError::DuplicateFindingId(
+                demiurge_domain_errors::DuplicateFindingId,
+            ))
         );
         assert_eq!(
             submitted_review,
@@ -174,7 +289,9 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(demiurge_domain_errors::DomainError::FINDING_NOT_FOUND)
+            Err(demiurge_domain_errors::DomainError::FindingNotFound(
+                demiurge_domain_errors::FindingNotFound,
+            ))
         );
         assert_eq!(original_review, review());
     }
