@@ -1,6 +1,8 @@
-use demiurge_domain_errors::DomainError;
 use demiurge_domain_entities::Review;
-use demiurge_domain_value_objects::{BranchName, CommitSha, NonEmptyText, PullRequestId, ReviewId};
+use demiurge_domain_errors::{DomainError, DuplicateReviewId, ReviewNotFound};
+use demiurge_domain_value_objects::{
+    BranchName, CommitSha, FindingId, NonEmptyText, PullRequestId, ReviewId, ReviewVerdict,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PullRequest {
@@ -36,7 +38,7 @@ impl PullRequest {
             .iter()
             .find(|existing| existing.id() == review.id())
         {
-            Some(_) => Err(DomainError::DUPLICATE_REVIEW_ID),
+            Some(_) => Err(DomainError::DuplicateReviewId(DuplicateReviewId)),
             None => Ok(Self {
                 id: self.id.clone(),
                 title: self.title.clone(),
@@ -46,6 +48,102 @@ impl PullRequest {
                 reviews: self.reviews.iter().cloned().chain([review]).collect(),
             }),
         }
+    }
+    pub fn resolve_finding(
+        &self,
+        review_id: &ReviewId,
+        finding_id: &FindingId,
+    ) -> Result<Self, DomainError> {
+        let review = self
+            .reviews
+            .iter()
+            .find(|review| review.id() == review_id)
+            .ok_or(DomainError::ReviewNotFound(ReviewNotFound))?;
+        let updated_review = review.resolve_finding(finding_id)?;
+
+        Ok(Self {
+            id: self.id.clone(),
+            title: self.title.clone(),
+            source_branch: self.source_branch.clone(),
+            target_branch: self.target_branch.clone(),
+            head_commit: self.head_commit.clone(),
+            reviews: self
+                .reviews
+                .iter()
+                .map(|review| {
+                    if review.id() == review_id {
+                        updated_review.clone()
+                    } else {
+                        review.clone()
+                    }
+                })
+                .collect(),
+        })
+    }
+
+    pub fn regress_finding(
+        &self,
+        review_id: &ReviewId,
+        finding_id: &FindingId,
+        reason: NonEmptyText,
+    ) -> Result<Self, DomainError> {
+        let review = self
+            .reviews
+            .iter()
+            .find(|review| review.id() == review_id)
+            .ok_or(DomainError::ReviewNotFound(ReviewNotFound))?;
+        let updated_review = review.regress_finding(finding_id, reason)?;
+
+        Ok(Self {
+            id: self.id.clone(),
+            title: self.title.clone(),
+            source_branch: self.source_branch.clone(),
+            target_branch: self.target_branch.clone(),
+            head_commit: self.head_commit.clone(),
+            reviews: self
+                .reviews
+                .iter()
+                .map(|review| {
+                    if review.id() == review_id {
+                        updated_review.clone()
+                    } else {
+                        review.clone()
+                    }
+                })
+                .collect(),
+        })
+    }
+
+    pub fn submit_verdict(
+        &self,
+        review_id: &ReviewId,
+        verdict: ReviewVerdict,
+    ) -> Result<Self, DomainError> {
+        let review = self
+            .reviews
+            .iter()
+            .find(|review| review.id() == review_id)
+            .ok_or(DomainError::ReviewNotFound(ReviewNotFound))?;
+        let updated_review = review.submit_verdict(verdict)?;
+
+        Ok(Self {
+            id: self.id.clone(),
+            title: self.title.clone(),
+            source_branch: self.source_branch.clone(),
+            target_branch: self.target_branch.clone(),
+            head_commit: self.head_commit.clone(),
+            reviews: self
+                .reviews
+                .iter()
+                .map(|review| {
+                    if review.id() == review_id {
+                        updated_review.clone()
+                    } else {
+                        review.clone()
+                    }
+                })
+                .collect(),
+        })
     }
 
     pub fn review(&self, id: &ReviewId) -> Option<&Review> {
@@ -60,9 +158,10 @@ impl PullRequest {
 #[cfg(test)]
 mod tests {
     use super::PullRequest;
-    use demiurge_domain_entities::Review;
+    use demiurge_domain_entities::{Review, ReviewFinding};
     use demiurge_domain_value_objects::{
-        BranchName, CommitSha, NonEmptyText, PullRequestId, ReviewId, ReviewerId,
+        BranchName, CommitSha, FindingId, FindingSeverity, NonEmptyText, PullRequestId, ReviewId,
+        ReviewVerdict, ReviewerId,
     };
 
     fn pull_request() -> PullRequest {
@@ -80,6 +179,26 @@ mod tests {
             ReviewId::new(id).expect("identifier should be valid"),
             ReviewerId::new("reviewer-1").expect("identifier should be valid"),
         )
+    }
+    fn finding(id: &str) -> ReviewFinding {
+        ReviewFinding::new(
+            FindingId::new(id).expect("identifier should be valid"),
+            NonEmptyText::new("Missing test").expect("title should be valid"),
+            NonEmptyText::new("Add coverage").expect("body should be valid"),
+            FindingSeverity::HIGH,
+        )
+    }
+
+    fn review_with_finding(id: &str) -> Review {
+        review(id)
+            .add_finding(finding("finding-1"))
+            .expect("finding should be accepted")
+    }
+
+    fn aggregate_with_review(review: Review) -> PullRequest {
+        pull_request()
+            .submit_review(review)
+            .expect("review should be accepted")
     }
 
     #[test]
@@ -106,7 +225,9 @@ mod tests {
 
         assert_eq!(
             pull_request.submit_review(review("review-1")),
-            Err(demiurge_domain_errors::DomainError::DUPLICATE_REVIEW_ID)
+            Err(demiurge_domain_errors::DomainError::DuplicateReviewId(
+                demiurge_domain_errors::DuplicateReviewId,
+            ))
         );
     }
 
@@ -120,8 +241,174 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(demiurge_domain_errors::DomainError::DUPLICATE_REVIEW_ID)
+            Err(demiurge_domain_errors::DomainError::DuplicateReviewId(
+                demiurge_domain_errors::DuplicateReviewId,
+            ))
         );
         assert_eq!(pull_request.reviews().len(), 1);
+    }
+
+    #[test]
+    fn resolves_a_finding_in_the_targeted_review() {
+        let review_id = ReviewId::new("review-1").expect("identifier should be valid");
+        let finding_id = FindingId::new("finding-1").expect("identifier should be valid");
+        let original = aggregate_with_review(review_with_finding("review-1"));
+
+        let updated = original
+            .resolve_finding(&review_id, &finding_id)
+            .expect("finding should be resolved");
+        let expected = aggregate_with_review(
+            review_with_finding("review-1")
+                .resolve_finding(&finding_id)
+                .expect("finding should be resolved"),
+        );
+
+        assert_eq!(updated, expected);
+        assert_eq!(
+            original,
+            aggregate_with_review(review_with_finding("review-1"))
+        );
+    }
+
+    #[test]
+    fn regresses_a_resolved_finding_in_the_targeted_review() {
+        let review_id = ReviewId::new("review-1").expect("identifier should be valid");
+        let finding_id = FindingId::new("finding-1").expect("identifier should be valid");
+        let reason = NonEmptyText::new("the issue returned").expect("reason should be valid");
+        let resolved_review = review_with_finding("review-1")
+            .resolve_finding(&finding_id)
+            .expect("finding should be resolved");
+        let original = aggregate_with_review(resolved_review.clone());
+
+        let updated = original
+            .regress_finding(&review_id, &finding_id, reason.clone())
+            .expect("finding should regress");
+        let expected = aggregate_with_review(
+            resolved_review
+                .regress_finding(&finding_id, reason)
+                .expect("finding should regress"),
+        );
+
+        assert_eq!(updated, expected);
+        assert_eq!(original, aggregate_with_review(resolved_review));
+    }
+
+    #[test]
+    fn submits_a_verdict_in_the_targeted_review() {
+        let review_id = ReviewId::new("review-1").expect("identifier should be valid");
+        let original = aggregate_with_review(review("review-1"));
+
+        let updated = original
+            .submit_verdict(&review_id, ReviewVerdict::APPROVED)
+            .expect("pending review should accept a verdict");
+        let expected = aggregate_with_review(
+            review("review-1")
+                .submit_verdict(ReviewVerdict::APPROVED)
+                .expect("pending review should accept a verdict"),
+        );
+
+        assert_eq!(updated, expected);
+        assert_eq!(original, aggregate_with_review(review("review-1")));
+    }
+
+    #[test]
+    fn rejects_an_unknown_review_for_each_transition() {
+        let original = aggregate_with_review(review("review-1"));
+        let missing_review_id = ReviewId::new("missing").expect("identifier should be valid");
+        let finding_id = FindingId::new("finding-1").expect("identifier should be valid");
+        let reason = NonEmptyText::new("the issue returned").expect("reason should be valid");
+
+        assert_eq!(
+            original.resolve_finding(&missing_review_id, &finding_id),
+            Err(demiurge_domain_errors::DomainError::ReviewNotFound(
+                demiurge_domain_errors::ReviewNotFound,
+            ))
+        );
+        assert_eq!(
+            original.regress_finding(&missing_review_id, &finding_id, reason),
+            Err(demiurge_domain_errors::DomainError::ReviewNotFound(
+                demiurge_domain_errors::ReviewNotFound,
+            ))
+        );
+        assert_eq!(
+            original.submit_verdict(&missing_review_id, ReviewVerdict::APPROVED),
+            Err(demiurge_domain_errors::DomainError::ReviewNotFound(
+                demiurge_domain_errors::ReviewNotFound,
+            ))
+        );
+        assert_eq!(original, aggregate_with_review(review("review-1")));
+    }
+
+    #[test]
+    fn rejects_unknown_finding_ids() {
+        let original = aggregate_with_review(review_with_finding("review-1"));
+        let review_id = ReviewId::new("review-1").expect("identifier should be valid");
+        let missing_finding_id = FindingId::new("missing").expect("identifier should be valid");
+        let reason = NonEmptyText::new("the issue returned").expect("reason should be valid");
+
+        assert_eq!(
+            original.resolve_finding(&review_id, &missing_finding_id),
+            Err(demiurge_domain_errors::DomainError::FindingNotFound(
+                demiurge_domain_errors::FindingNotFound,
+            ))
+        );
+        assert_eq!(
+            original.regress_finding(&review_id, &missing_finding_id, reason),
+            Err(demiurge_domain_errors::DomainError::FindingNotFound(
+                demiurge_domain_errors::FindingNotFound,
+            ))
+        );
+        assert_eq!(
+            original,
+            aggregate_with_review(review_with_finding("review-1"))
+        );
+    }
+
+    #[test]
+    fn rejects_regression_of_an_open_finding_without_mutating_the_aggregate() {
+        let original = aggregate_with_review(review_with_finding("review-1"));
+        let review_id = ReviewId::new("review-1").expect("identifier should be valid");
+        let finding_id = FindingId::new("finding-1").expect("identifier should be valid");
+        let reason = NonEmptyText::new("the issue returned").expect("reason should be valid");
+
+        assert_eq!(
+            original.regress_finding(&review_id, &finding_id, reason),
+            Err(
+                demiurge_domain_errors::DomainError::InvalidFindingStatusTransition(
+                    demiurge_domain_errors::InvalidFindingStatusTransition,
+                )
+            )
+        );
+        assert_eq!(
+            original,
+            aggregate_with_review(review_with_finding("review-1"))
+        );
+    }
+
+    #[test]
+    fn rejects_terminal_verdict_replacement_without_mutating_the_aggregate() {
+        let review_id = ReviewId::new("review-1").expect("identifier should be valid");
+        let original = aggregate_with_review(
+            review("review-1")
+                .submit_verdict(ReviewVerdict::APPROVED)
+                .expect("pending review should accept a verdict"),
+        );
+
+        assert_eq!(
+            original.submit_verdict(&review_id, ReviewVerdict::COMMENTED),
+            Err(
+                demiurge_domain_errors::DomainError::InvalidReviewVerdictTransition(
+                    demiurge_domain_errors::InvalidReviewVerdictTransition,
+                )
+            )
+        );
+        assert_eq!(
+            original,
+            aggregate_with_review(
+                review("review-1")
+                    .submit_verdict(ReviewVerdict::APPROVED)
+                    .expect("pending review should accept a verdict"),
+            )
+        );
     }
 }

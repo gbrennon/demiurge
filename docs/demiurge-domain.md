@@ -11,7 +11,8 @@ operating-system APIs, or serialization frameworks.
 
 The domain is split into focused workspace crates:
 
-- `demiurge-domain-errors` contains domain error values.
+- `demiurge-domain-errors` contains the `DomainError` enum and its public
+  unit-struct error-kind payloads.
 - `demiurge-domain-value-objects` contains validated domain values.
 - `demiurge-domain-entities` contains entities owned by aggregates.
 - `demiurge-domain-aggregates` contains aggregate roots and lifecycle rules.
@@ -34,8 +35,9 @@ own one domain type or one closely related value-object type.
  demiurge-domain-errors
 ```
 
-The aggregate and entity crates use the lower-level crates through explicit
-Cargo dependencies. Lower-level crates do not depend on higher-level behavior.
+Each domain failure is represented by one `DomainError` enum variant carrying
+its dedicated public error-kind value. This keeps result types aggregated while
+allowing callers to match a precise failure category.
 
 ## Aggregate model
 
@@ -59,20 +61,32 @@ The model uses value objects instead of raw strings and unvalidated primitives:
 - `FindingSeverity` and `FindingStatus` represent finding classification and
   lifecycle.
 
-## Behavior
+## Lifecycle and behavior
+
+`FindingStatus` starts in `Open` (the new/open state). An open finding may be
+resolved. A resolved finding may regress with a required `NonEmptyText` reason,
+and a regressed finding may be resolved again. Regression is rejected from an
+open or already regressed finding.
+
+`ReviewVerdict` starts as `Pending`. It may transition once to `Approved`,
+`ChangesRequested`, or `Commented`; pending-to-pending and every replacement of
+a terminal verdict are rejected.
 
 - `PullRequest::submit_review` rejects duplicate review identifiers.
 - `PullRequest::review` retrieves a review by identifier.
 - `PullRequest::reviews` exposes an immutable view of submitted reviews.
+- `PullRequest::resolve_finding`, `regress_finding`, and `submit_verdict`
+  return a new aggregate with only the targeted nested review changed.
 - `Review::add_finding` rejects duplicate finding identifiers.
-- `Review::resolve_finding` marks a finding resolved by identifier.
-- `Review::submit_verdict` records a review verdict.
+- `Review::resolve_finding` and `Review::regress_finding` return immutable
+  copies while preserving all other findings.
+- `Review::submit_verdict` enforces the terminal verdict transition rule.
 - Value-object constructors reject invalid identifiers and text values.
 
-State-changing behavior consumes the current value and returns a new value.
-Constructors and behaviors return domain errors instead of panicking on invalid
-input. Persistence, transport, and external side effects remain outside these
-crates.
+State-changing behavior consumes or borrows the current value and returns a new
+value; failed transitions leave the original value unchanged. Constructors and
+behaviors return domain errors instead of panicking on invalid input.
+Persistence, transport, and external side effects remain outside these crates.
 
 ## Testing
 

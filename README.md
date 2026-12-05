@@ -38,7 +38,7 @@ It treats pull requests not as static code diffs, but as evolving iterations of
 
 Through multi-turn analysis, demiurge tracks findings across review turns
 and updates their status as:
-- new
+- new/open
 - resolved
 - regressed
 

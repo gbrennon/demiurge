@@ -1,4 +1,4 @@
-use demiurge_domain_errors::DomainError;
+use demiurge_domain_errors::{DomainError, InvalidIdentifier};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ReviewerId(String);
@@ -7,7 +7,7 @@ impl ReviewerId {
     pub fn new(value: impl Into<String>) -> Result<Self, DomainError> {
         let value = value.into();
         match value.trim().is_empty() {
-            true => Err(DomainError::INVALID_IDENTIFIER),
+            true => Err(DomainError::InvalidIdentifier(InvalidIdentifier)),
             false => Ok(Self(value)),
         }
     }
@@ -20,7 +20,7 @@ impl ReviewerId {
 #[cfg(test)]
 mod tests {
     use super::ReviewerId;
-    use demiurge_domain_errors::DomainError;
+    use demiurge_domain_errors::{DomainError, InvalidIdentifier};
 
     #[test]
     fn accepts_non_empty_identifier() {
@@ -31,6 +31,9 @@ mod tests {
 
     #[test]
     fn rejects_empty_identifier() {
-        assert_eq!(ReviewerId::new(" "), Err(DomainError::INVALID_IDENTIFIER));
+        assert_eq!(
+            ReviewerId::new(" "),
+            Err(DomainError::InvalidIdentifier(InvalidIdentifier))
+        );
     }
 }

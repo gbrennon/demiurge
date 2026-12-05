@@ -1,4 +1,4 @@
-use demiurge_domain_errors::DomainError;
+use demiurge_domain_errors::{DomainError, EmptyText};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NonEmptyText(String);
@@ -7,7 +7,7 @@ impl NonEmptyText {
     pub fn new(value: impl Into<String>) -> Result<Self, DomainError> {
         let value = value.into();
         match value.trim().is_empty() {
-            true => Err(DomainError::EMPTY_TEXT),
+            true => Err(DomainError::EmptyText(EmptyText)),
             false => Ok(Self(value)),
         }
     }
@@ -20,7 +20,7 @@ impl NonEmptyText {
 #[cfg(test)]
 mod tests {
     use super::NonEmptyText;
-    use demiurge_domain_errors::DomainError;
+    use demiurge_domain_errors::{DomainError, EmptyText};
 
     #[test]
     fn accepts_non_empty_text() {
@@ -31,6 +31,9 @@ mod tests {
 
     #[test]
     fn rejects_whitespace_only_text() {
-        assert_eq!(NonEmptyText::new("  "), Err(DomainError::EMPTY_TEXT));
+        assert_eq!(
+            NonEmptyText::new("  "),
+            Err(DomainError::EmptyText(EmptyText))
+        );
     }
 }
