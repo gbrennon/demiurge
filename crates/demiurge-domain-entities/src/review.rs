@@ -1,8 +1,6 @@
-use demiurge_domain_errors::{DomainError, DuplicateFindingId, FindingNotFound};
-use demiurge_domain_value_objects::{
-    FindingId, NonEmptyText, ReviewId, ReviewVerdict, ReviewerId,
-};
 use crate::ReviewFinding;
+use demiurge_domain_errors::{DomainError, DuplicateFindingId, FindingNotFound};
+use demiurge_domain_value_objects::{FindingId, NonEmptyText, ReviewId, ReviewVerdict, ReviewerId};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Review {
@@ -83,10 +81,7 @@ impl Review {
         }
     }
 
-    pub fn submit_verdict(
-        &self,
-        verdict: ReviewVerdict,
-    ) -> Result<Self, DomainError> {
+    pub fn submit_verdict(&self, verdict: ReviewVerdict) -> Result<Self, DomainError> {
         Ok(Self {
             id: self.id.clone(),
             reviewer: self.reviewer.clone(),
@@ -197,11 +192,16 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(demiurge_domain_errors::DomainError::InvalidFindingStatusTransition(
-                demiurge_domain_errors::InvalidFindingStatusTransition,
-            ))
+            Err(
+                demiurge_domain_errors::DomainError::InvalidFindingStatusTransition(
+                    demiurge_domain_errors::InvalidFindingStatusTransition,
+                )
+            )
         );
-        assert_eq!(original_review, review().add_finding(finding("finding-1")).unwrap());
+        assert_eq!(
+            original_review,
+            review().add_finding(finding("finding-1")).unwrap()
+        );
     }
 
     #[test]
@@ -239,9 +239,11 @@ mod tests {
     fn rejects_pending_to_pending_verdict_submission() {
         assert_eq!(
             review().submit_verdict(ReviewVerdict::PENDING),
-            Err(demiurge_domain_errors::DomainError::InvalidReviewVerdictTransition(
-                demiurge_domain_errors::InvalidReviewVerdictTransition,
-            ))
+            Err(
+                demiurge_domain_errors::DomainError::InvalidReviewVerdictTransition(
+                    demiurge_domain_errors::InvalidReviewVerdictTransition,
+                )
+            )
         );
     }
 
@@ -253,12 +255,13 @@ mod tests {
 
         assert_eq!(
             submitted.submit_verdict(ReviewVerdict::COMMENTED),
-            Err(demiurge_domain_errors::DomainError::InvalidReviewVerdictTransition(
-                demiurge_domain_errors::InvalidReviewVerdictTransition,
-            ))
+            Err(
+                demiurge_domain_errors::DomainError::InvalidReviewVerdictTransition(
+                    demiurge_domain_errors::InvalidReviewVerdictTransition,
+                )
+            )
         );
     }
-
 
     #[test]
     fn preserves_the_review_after_rejecting_a_duplicate_finding() {
