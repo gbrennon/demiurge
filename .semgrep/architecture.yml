@@ -236,6 +236,25 @@ rules:
         - "/crates/*application*/src/**/ports/outbound/**"
     patterns:
       - pattern-regex: '(?m)^\s*(?:async\s+)?fn\s+(?:do|handle|process|perform|call|run|execute)\s*\('
+  - id: rust-related-outbound-port-methods-require-substantive
+    languages:
+      - rust
+    message: "Outbound port methods must start with an approved external-operation verb and include a substantive snake_case name. Guidance: write an expressive test that demonstrates the intended design."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: MEDIUM
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: An approved operation verb plus a substantive snake_case name makes outbound capabilities discoverable while remaining statically checkable.
+      references:
+        - https://doc.rust-lang.org/reference/items/traits.html
+    paths:
+      include:
+        - "/crates/*application*/src/**/ports/outbound/**"
+    patterns:
+      - pattern-regex: '(?m)^\s*(?:async\s+)?fn\s+(?!(?:r#)?(?:create|load|save|fetch|find|get|list|delete|update|publish|send|store|read|write|append|remove|resolve|check|validate|query|request|subscribe|open|close|build|select|insert|upsert|mark|record|stream|observe)_[a-z][a-z0-9]*(?:_[a-z0-9]+)*(?:<[^>\n]+>)?\s*\()(?:r#)?[a-z][a-z0-9_]*(?:<[^>\n]+>)?\s*\('
 
   - id: rust-related-non-infrastructure-no-write-apis
     languages:
