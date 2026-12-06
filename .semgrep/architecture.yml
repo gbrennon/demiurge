@@ -1,0 +1,88 @@
+rules:
+  - id: rust-related-domain-no-application-dependency
+    languages:
+      - rust
+    message: "Crates whose name contains `domain` must not depend on crates whose name contains `application`"
+    severity: ERROR
+    paths:
+      include:
+        - "/crates/*domain*/src/**"
+    patterns:
+      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*application[A-Za-z0-9_]*\b'
+
+  - id: rust-related-domain-no-infrastructure-dependency
+    languages:
+      - rust
+    message: "Crates whose name contains `domain` must not depend on crates whose name contains `infrastructure`"
+    severity: ERROR
+    paths:
+      include:
+        - "/crates/*domain*/src/**"
+    patterns:
+      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*infrastructure[A-Za-z0-9_]*\b'
+
+  - id: rust-related-domain-no-presentation-dependency
+    languages:
+      - rust
+    message: "Crates whose name contains `domain` must not depend on crates whose name contains `presentation`"
+    severity: ERROR
+    paths:
+      include:
+        - "/crates/*domain*/src/**"
+    patterns:
+      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*presentation[A-Za-z0-9_]*\b'
+
+  - id: rust-related-application-no-infrastructure-dependency
+    languages:
+      - rust
+    message: "Crates whose name contains `application` must not depend on crates whose name contains `infrastructure`"
+    severity: ERROR
+    paths:
+      include:
+        - "/crates/*application*/src/**"
+    patterns:
+      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*infrastructure[A-Za-z0-9_]*\b'
+
+  - id: rust-related-application-no-presentation-dependency
+    languages:
+      - rust
+    message: "Crates whose name contains `application` must not depend on crates whose name contains `presentation`"
+    severity: ERROR
+    paths:
+      include:
+        - "/crates/*application*/src/**"
+    patterns:
+      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*presentation[A-Za-z0-9_]*\b'
+
+  - id: rust-related-infrastructure-no-presentation-dependency
+    languages:
+      - rust
+    message: "Crates whose name contains `infrastructure` must not depend on crates whose name contains `presentation`"
+    severity: ERROR
+    paths:
+      include:
+        - "/crates/*infrastructure*/src/**"
+    patterns:
+      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*presentation[A-Za-z0-9_]*\b'
+
+  - id: rust-related-presentation-no-infrastructure-dependency
+    languages:
+      - rust
+    message: "Presentation crates may use application ports and the DI container, but must not import infrastructure adapters directly"
+    severity: ERROR
+    paths:
+      include:
+        - "/crates/*presentation*/src/**"
+    patterns:
+      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*infrastructure[A-Za-z0-9_]*\b'
+
+  - id: rust-related-presentation-no-generic-assemble-method
+    languages:
+      - rust
+    message: "Presentation composition methods must use the assemble_<port_name> naming convention"
+    severity: ERROR
+    paths:
+      include:
+        - "/crates/*presentation*/src/**"
+    patterns:
+      - pattern-regex: '(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+(?:assemble\s*\(|assemble_\s*\(|assemble[A-Z][A-Za-z0-9_]*\s*\()'
