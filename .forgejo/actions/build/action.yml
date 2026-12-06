@@ -1,0 +1,8 @@
+name: Build Demiurge
+description: Build every workspace package
+runs:
+  using: composite
+  steps:
+    - name: Build workspace
+      shell: bash
+      run: ./scripts/build.sh

@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  validate:
+    name: Validate
+    runs-on: codeberg-tiny
+    steps:
+      - name: Check out repository
+        uses: https://data.forgejo.org/actions/checkout@v7
+      - uses: ./.forgejo/actions/setup-rust
+      - uses: ./.forgejo/actions/validate
+
+  workflow-lint:
+    name: Workflow lint
+    runs-on: codeberg-tiny
+    steps:
+      - name: Check out repository
+        uses: https://data.forgejo.org/actions/checkout@v7
+      - uses: ./.forgejo/actions/workflow-lint
+
+  test:
+    name: Test and coverage
+    runs-on: codeberg-medium
+    needs: [validate]
+    steps:
+      - name: Check out repository
+        uses: https://data.forgejo.org/actions/checkout@v7
+      - uses: ./.forgejo/actions/setup-rust
+        with:
+          coverage: "true"
+      - uses: ./.forgejo/actions/test
+
+  lint:
+    name: Lint
+    runs-on: codeberg-tiny
+    needs: [validate]
+    steps:
+      - name: Check out repository
+        uses: https://data.forgejo.org/actions/checkout@v7
+      - uses: ./.forgejo/actions/setup-rust
+      - uses: ./.forgejo/actions/lint
