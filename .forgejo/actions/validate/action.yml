@@ -1,0 +1,8 @@
+name: Validate Demiurge
+description: Check Rust formatting
+runs:
+  using: composite
+  steps:
+    - name: Check formatting
+      shell: bash
+      run: ./scripts/check_format.sh

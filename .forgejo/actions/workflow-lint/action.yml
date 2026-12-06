@@ -1,0 +1,8 @@
+name: Lint Forgejo workflows
+description: Validate all checked-in Forgejo workflows with actionlint
+runs:
+  using: composite
+  steps:
+    - name: Validate workflows
+      shell: bash
+      run: ./scripts/check_workflows.sh

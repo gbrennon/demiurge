@@ -1,0 +1,8 @@
+name: Test Demiurge
+description: Run workspace coverage and print a per-file report
+runs:
+  using: composite
+  steps:
+    - name: Run coverage
+      shell: bash
+      run: ./scripts/check_coverage.sh

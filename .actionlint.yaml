@@ -1,0 +1,10 @@
+self-hosted-runner:
+  labels:
+    - codeberg-tiny
+    - codeberg-medium
+
+paths:
+  ".forgejo/workflows/*.yml":
+    ignore:
+      - 'specifying action "https://'
+      - 'label "codeberg-'

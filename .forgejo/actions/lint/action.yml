@@ -1,0 +1,8 @@
+name: Lint Demiurge
+description: Run Clippy with warnings denied
+runs:
+  using: composite
+  steps:
+    - name: Run Clippy
+      shell: bash
+      run: ./scripts/check_lint.sh
