@@ -136,7 +136,26 @@ rules:
       include:
         - "/crates/*application*/src/**/ports/inbound/**"
     patterns:
-      - pattern-regex: '(?s)\btrait\s+\w*Port\w*\s*\{(?:(?!\bfn\s+execute\s*\().)*\bfn\s+execute\s*\([^}]*\bfn\s+execute\s*\('
+      - pattern-regex: '(?s)\b(?:pub(?:\([^)]*\))?\s+)?trait\s+\w*Port\w*\s*\{[^{}]*\bfn\s+execute\s*\([^{};]*\)[^{};]*;[^{}]*\bfn\s+execute\s*\('
+  - id: rust-related-inbound-port-no-default-method-bodies
+    languages:
+      - rust
+    message: "Inbound port methods must be declarations without default method bodies. Guidance: write an expressive test that demonstrates the intended design."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: MEDIUM
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Declaration-only inbound ports keep behavior in application services and prevent hidden use-case implementations.
+      references:
+        - https://doc.rust-lang.org/reference/items/traits.html
+    paths:
+      include:
+        - "/crates/*application*/src/**/ports/inbound/**"
+    patterns:
+      - pattern-regex: '(?s)\b(?:pub(?:\([^)]*\))?\s+)?trait\s+\w*Port\w*\s*\{(?:(?!\b(?:pub(?:\([^)]*\))?\s+)?(?:trait|impl)\b).)*?\bfn\s+execute\s*\([^;{]*\)\s*(?:->\s*[^;{]+)?\s*\{'
 
   - id: rust-related-inbound-port-requires-execute
     languages:
@@ -241,7 +260,8 @@ rules:
       - pattern-either:
           - pattern: std::fs::write(...)
           - pattern: std::fs::File::create(...)
-          - pattern: std::fs::OpenOptions::new(...)
+          - pattern-regex: >-
+              (?m)\b(?:std::fs::)?OpenOptions::new\(\)(?:\s*\.\w+\([^;\n]*\))*\s*\.(?:write|append|create|truncate)\s*\(\s*true\s*\)
           - pattern: $FILE.write_all(...)
           - pattern: diesel::insert_into(...)
           - pattern: diesel::update(...)
