@@ -1,0 +1,22 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  build:
+    name: Build workspace
+    runs-on: codeberg-medium
+    steps:
+      - name: Check out repository
+        uses: https://data.forgejo.org/actions/checkout@v7
+      - uses: ./.forgejo/actions/setup-rust
+      - uses: ./.forgejo/actions/build
