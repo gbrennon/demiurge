@@ -254,7 +254,8 @@ rules:
       include:
         - "/crates/*application*/src/**/ports/outbound/**"
     patterns:
-      - pattern-regex: '(?m)^\s*(?:async\s+)?fn\s+(?!(?:r#)?(?:create|load|save|fetch|find|get|list|delete|update|publish|send|store|read|write|append|remove|resolve|check|validate|query|request|subscribe|open|close|build|select|insert|upsert|mark|record|stream|observe)_[a-z][a-z0-9]*(?:_[a-z0-9]+)*(?:<[^>\n]+>)?\s*\()(?:r#)?[a-z][a-z0-9_]*(?:<[^>\n]+>)?\s*\('
+      - pattern-regex: '(?m)^\s*(?:async\s+)?fn\s+(?:r#)?[a-z][a-z0-9_]*(?:<[^>\n]+>)?\s*\('
+      - pattern-not-regex: '(?m)^\s*(?:async\s+)?fn\s+(?:r#)?(?:create|load|save|fetch|find|get|list|delete|update|publish|send|store|read|write|append|remove|resolve|check|validate|query|request|subscribe|open|close|build|select|insert|upsert|mark|record|stream|observe)_[a-z][a-z0-9]*(?:_[a-z0-9]+)*(?:<[^>\n]+>)?\s*\('
 
   - id: rust-related-non-infrastructure-no-write-apis
     languages:
