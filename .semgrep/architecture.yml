@@ -1,64 +1,58 @@
 rules:
-  - id: rust-related-domain-no-application-dependency
+  - id: rust-related-domain-no-outward-dependencies
     languages:
       - rust
-    message: "Crates whose name contains `domain` must not depend on crates whose name contains `application`"
+    message: "Domain crates must not depend on application, infrastructure, or presentation crates. Guidance: write an expressive test that demonstrates the intended design."
     severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: HIGH
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Domain code is the innermost layer and must remain independent of outer orchestration and adapters.
+      references:
+        - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
     paths:
       include:
         - "/crates/*domain*/src/**"
     patterns:
-      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*application[A-Za-z0-9_]*\b'
+      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*(?:application|infrastructure|presentation)[A-Za-z0-9_]*\b'
 
-  - id: rust-related-domain-no-infrastructure-dependency
+  - id: rust-related-application-no-outward-dependencies
     languages:
       - rust
-    message: "Crates whose name contains `domain` must not depend on crates whose name contains `infrastructure`"
+    message: "Application crates must not depend on infrastructure or presentation crates; collaborate through ports. Guidance: write an expressive test that demonstrates the intended design."
     severity: ERROR
-    paths:
-      include:
-        - "/crates/*domain*/src/**"
-    patterns:
-      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*infrastructure[A-Za-z0-9_]*\b'
-
-  - id: rust-related-domain-no-presentation-dependency
-    languages:
-      - rust
-    message: "Crates whose name contains `domain` must not depend on crates whose name contains `presentation`"
-    severity: ERROR
-    paths:
-      include:
-        - "/crates/*domain*/src/**"
-    patterns:
-      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*presentation[A-Za-z0-9_]*\b'
-
-  - id: rust-related-application-no-infrastructure-dependency
-    languages:
-      - rust
-    message: "Crates whose name contains `application` must not depend on crates whose name contains `infrastructure`"
-    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: HIGH
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Application use cases depend on domain behavior and outbound abstractions, not concrete adapters or delivery mechanisms.
+      references:
+        - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
     paths:
       include:
         - "/crates/*application*/src/**"
     patterns:
-      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*infrastructure[A-Za-z0-9_]*\b'
-
-  - id: rust-related-application-no-presentation-dependency
-    languages:
-      - rust
-    message: "Crates whose name contains `application` must not depend on crates whose name contains `presentation`"
-    severity: ERROR
-    paths:
-      include:
-        - "/crates/*application*/src/**"
-    patterns:
-      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*presentation[A-Za-z0-9_]*\b'
+      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*(?:infrastructure|presentation)[A-Za-z0-9_]*\b'
 
   - id: rust-related-infrastructure-no-presentation-dependency
     languages:
       - rust
-    message: "Crates whose name contains `infrastructure` must not depend on crates whose name contains `presentation`"
+    message: "Infrastructure crates must not depend on presentation crates. Guidance: write an expressive test that demonstrates the intended design."
     severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: HIGH
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Technical adapters may implement inner ports but must not know delivery mechanisms.
+      references:
+        - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
     paths:
       include:
         - "/crates/*infrastructure*/src/**"
@@ -68,8 +62,17 @@ rules:
   - id: rust-related-presentation-no-infrastructure-dependency
     languages:
       - rust
-    message: "Presentation crates may use application ports and the DI container, but must not import infrastructure adapters directly"
+    message: "Presentation crates may use application ports and the DI container, but must not import infrastructure adapters directly. Guidance: write an expressive test that demonstrates the intended design."
     severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: HIGH
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Presentation assembles application ports through dependency injection instead of coupling to concrete infrastructure adapters.
+      references:
+        - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
     paths:
       include:
         - "/crates/*presentation*/src/**"
@@ -79,10 +82,241 @@ rules:
   - id: rust-related-presentation-no-generic-assemble-method
     languages:
       - rust
-    message: "Presentation composition methods must use the assemble_<port_name> naming convention"
+    message: "Presentation composition methods must use the assemble_<port_name> naming convention. Guidance: write an expressive test that demonstrates the intended design."
     severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: MEDIUM
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Explicit assembly names make the composition root's port wiring discoverable.
+      references:
+        - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
     paths:
       include:
         - "/crates/*presentation*/src/**"
     patterns:
       - pattern-regex: '(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+(?:assemble\s*\(|assemble_\s*\(|assemble[A-Z][A-Za-z0-9_]*\s*\()'
+
+  - id: rust-related-inbound-port-no-non-execute-methods
+    languages:
+      - rust
+    message: "Inbound ports must expose one execute method and no additional methods. Guidance: write an expressive test that demonstrates the intended design."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: MEDIUM
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: A single execute contract keeps each inbound use-case boundary focused.
+      references:
+        - https://doc.rust-lang.org/reference/items/traits.html
+    paths:
+      include:
+        - "/crates/*application*/src/**/ports/inbound/**"
+    patterns:
+      - pattern-regex: '(?s)\b(?:pub(?:\([^)]*\))?\s+)?trait\s+\w*Port\w*\s*\{[^}]*\bfn\s+(?!execute\b)\w+\s*\('
+  - id: rust-related-inbound-port-single-execute-method
+    languages:
+      - rust
+    message: "Inbound ports must define exactly one execute method. Guidance: write an expressive test that demonstrates the intended design."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: MEDIUM
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Exactly one execute declaration prevents an inbound port from combining multiple use-case contracts.
+      references:
+        - https://doc.rust-lang.org/reference/items/traits.html
+    paths:
+      include:
+        - "/crates/*application*/src/**/ports/inbound/**"
+    patterns:
+      - pattern-regex: '(?s)\btrait\s+\w*Port\w*\s*\{(?:(?!\bfn\s+execute\s*\().)*\bfn\s+execute\s*\([^}]*\bfn\s+execute\s*\('
+
+  - id: rust-related-inbound-port-requires-execute
+    languages:
+      - rust
+    message: "Inbound ports must define an execute method. Guidance: write an expressive test that demonstrates the intended design."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: MEDIUM
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Inbound ports represent one application use case through an explicit execute contract.
+      references:
+        - https://doc.rust-lang.org/reference/items/traits.html
+    paths:
+      include:
+        - "/crates/*application*/src/**/ports/inbound/**"
+    patterns:
+      - pattern-regex: '(?s)\b(?:pub(?:\([^)]*\))?\s+)?trait\s+\w*Port\w*\s*\{(?![^}]*\bfn\s+execute\s*\()[^}]*\}'
+
+  - id: rust-related-inbound-port-request-response-contract
+    languages:
+      - rust
+    message: "Inbound execute methods must accept one request-suffixed parameter and return Result with a response-suffixed success type. Guidance: write an expressive test that demonstrates the intended design."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: MEDIUM
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Request/response DTO names make the inbound boundary explicit and preserve typed failure handling.
+      references:
+        - https://doc.rust-lang.org/std/result/enum.Result.html
+    paths:
+      include:
+        - "/crates/*application*/src/**/ports/inbound/**"
+    patterns:
+      - pattern-regex: '(?m)\bfn\s+execute\s*\((?!\s*&self\s*,\s*request:\s*(?:(?:[A-Za-z_]\w*::)*)[A-Za-z_]\w*Request\s*\)\s*->\s*Result\s*<\s*(?:(?:[A-Za-z_]\w*::)*)[A-Za-z_]\w*Response\b)[^;{]*(?:;|\{)'
+
+  - id: rust-related-dto-fields-must-use-primitives
+    languages:
+      - rust
+    message: "DTO fields must use primitive boundary values or standard primitive collections, not domain objects. Guidance: write an expressive test that demonstrates the intended design."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: MEDIUM
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: DTOs translate boundaries with simple data and avoid leaking domain object identity across adapters.
+      references:
+        - https://doc.rust-lang.org/reference/items/structs.html
+    paths:
+      include:
+        - "/crates/*application*/src/**/dtos/**"
+    patterns:
+      - pattern-regex: '(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?[A-Za-z_]\w*\s*:\s*(?!(?:bool|char|u8|u16|u32|u64|u128|usize|i8|i16|i32|i64|i128|isize|f32|f64|String|str|&\s*str|Vec\s*<\s*(?:bool|char|u8|u16|u32|u64|u128|usize|i8|i16|i32|i64|i128|isize|f32|f64|String|&\s*str)\s*>|Option\s*<\s*(?:bool|char|u8|u16|u32|u64|u128|usize|i8|i16|i32|i64|i128|isize|f32|f64|String|&\s*str)\s*>))\b[A-Za-z_][A-Za-z0-9_:<> ,&]*'
+
+  - id: rust-related-outbound-port-no-generic-method-names
+    languages:
+      - rust
+    message: "Outbound port methods must use expressive verb-plus-substantive names instead of generic verbs. Guidance: write an expressive test that demonstrates the intended design."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: MEDIUM
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Outbound ports may expose multiple operations, but each operation should reveal the external capability it requests.
+      references:
+        - https://doc.rust-lang.org/reference/items/traits.html
+    paths:
+      include:
+        - "/crates/*application*/src/**/ports/outbound/**"
+    patterns:
+      - pattern-regex: '(?m)^\s*(?:async\s+)?fn\s+(?:do|handle|process|perform|call|run|execute)\s*\('
+
+  - id: rust-related-non-infrastructure-no-write-apis
+    languages:
+      - rust
+    message: "Only infrastructure crates may perform direct filesystem, database, or mutating HTTP writes; use an outbound port elsewhere. Guidance: write an expressive test that demonstrates the intended design."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: MEDIUM
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Side effects belong in infrastructure adapters while inner layers request them through outbound ports.
+      references:
+        - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
+    paths:
+      include:
+        - "/crates/**/src/**"
+      exclude:
+        - "/crates/*infrastructure*/src/**"
+    patterns:
+      - pattern-either:
+          - pattern: std::fs::write(...)
+          - pattern: std::fs::File::create(...)
+          - pattern: std::fs::OpenOptions::new(...)
+          - pattern: $FILE.write_all(...)
+          - pattern: diesel::insert_into(...)
+          - pattern: diesel::update(...)
+          - pattern: diesel::delete(...)
+          - pattern: $CLIENT.post(...)
+          - pattern: $CLIENT.put(...)
+          - pattern: $CLIENT.patch(...)
+          - pattern: $CLIENT.delete(...)
+          - pattern-regex: >-
+              (?i)\bsqlx::query(?:_as)?!\s*\(\s*["']\s*(?:insert|update|delete|create|alter|drop)\b
+
+  - id: rust-related-application-ports-must-use-direction-directories
+    languages:
+      - rust
+    message: "Application port declarations must live under ports/inbound or ports/outbound. Guidance: write an expressive test that demonstrates the intended design."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: MEDIUM
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Direction-specific port directories make dependency boundaries visible in the source tree.
+      references:
+        - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
+    paths:
+      include:
+        - "/crates/*application*/src/**"
+      exclude:
+        - "/crates/*application*/src/**/ports/inbound/**"
+        - "/crates/*application*/src/**/ports/outbound/**"
+    patterns:
+      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?|unsafe)\s+)*(?:trait|struct)\s+\w*(?:Port|Gateway|Repository|UseCase)\w*\b'
+
+  - id: rust-related-ports-must-use-traits
+    languages:
+      - rust
+    message: "Ports must use trait abstractions instead of concrete structs. Guidance: write an expressive test that demonstrates the intended design."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: MEDIUM
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Traits keep ports substitutable and prevent concrete adapter coupling.
+      references:
+        - https://doc.rust-lang.org/reference/items/traits.html
+    paths:
+      include:
+        - "/crates/*application*/src/**/ports/inbound/**"
+        - "/crates/*application*/src/**/ports/outbound/**"
+    patterns:
+      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?|unsafe)\s+)*struct\s+\w*(?:Port|Gateway|Repository|UseCase)\w*\b'
+
+  - id: rust-related-presentation-no-direct-database-access
+    languages:
+      - rust
+    message: "Presentation handlers must not query the database directly; delegate to application use cases. Guidance: write an expressive test that demonstrates the intended design."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: HIGH
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Presentation adapters should parse input, invoke application ports, and format output without persistence concerns.
+      references:
+        - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
+    paths:
+      include:
+        - "/crates/*presentation*/src/**"
+    patterns:
+      - pattern-either:
+          - pattern: sqlx::query(...)
+          - pattern: sqlx::query_as(...)
+          - pattern: $DB.execute(...)
+          - pattern: $POOL.acquire(...)
