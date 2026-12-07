@@ -1,0 +1,18 @@
+rules:
+  - id: rust-related-no-control-flow-nesting-above-2
+    languages:
+      - rust
+    message: "Control-flow nesting exceeds maximum depth of 2; extract a helper function. Guidance: write an expressive test that demonstrates the intended design."
+    severity: ERROR
+    metadata:
+      category: maintainability
+      technology: [rust]
+      confidence: MEDIUM
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Limit nested control flow across if, for, while, loop, and match blocks to keep branches understandable and extractable.
+      references:
+        - https://doc.rust-lang.org/book/ch03-05-control-flow.html
+    patterns:
+      - pattern-regex: >-
+          (?s)\b(?:if|for|while|loop|match)\b[^{};]*\{(?:(?!\}).)*\b(?:if|for|while|loop|match)\b[^{};]*\{(?:(?!\}).)*\b(?:if|for|while|loop|match)\b[^{};]*\{

@@ -41,6 +41,9 @@ coverage *args:
 # Validate Forgejo workflow syntax.
 lint-workflows:
     ./scripts/check_workflows.sh
+# Run architecture and dependency rules with Semgrep.
+semgrep:
+    semgrep scan --config .semgrep --error .
 
 # Install the Rust components and coverage tool used by CI.
 tools:
