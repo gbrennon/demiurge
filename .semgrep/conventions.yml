@@ -49,6 +49,27 @@ rules:
         - https://doc.rust-lang.org/book/ch05-03-method-syntax.html
     patterns:
       - pattern-regex: '\bfn\s+set_\w+\s*\('
+  - id: rust-related-no-unjustified-mutable-bindings
+    languages:
+      - rust
+    message: "Mutable bindings require an external dependency justification; read the dependency's official documentation, confirm the requirement, and cite the relevant API. Guidance: write an expressive test that demonstrates the intended design."
+    severity: ERROR
+    metadata:
+      category: conventions
+      technology: [rust]
+      confidence: MEDIUM
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Immutable bindings make state transitions explicit; dependency-required mutation must be verified against authoritative documentation.
+      agent_guidance: >-
+        Read the external dependency's official documentation before accepting
+        the mutable binding. Confirm the API requires mutation, cite the
+        relevant documented API, and reject comments or assumptions as proof.
+      references:
+        - https://doc.rust-lang.org/reference/variables.html
+    patterns:
+      - pattern-regex: '\b(?:let\s+mut|mut\s+[A-Za-z_][A-Za-z0-9_]*|&\s*mut)\b'
+
 
   - id: rust-related-no-inline-production-modules
     languages:
