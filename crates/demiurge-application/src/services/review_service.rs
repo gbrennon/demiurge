@@ -1,4 +1,4 @@
-use crate::dtos::{LlmRequest, ReviewRequest, ReviewResponse};
+use crate::dtos::{LlmRequest, ReviewRequest, ReviewResponse, STOP_FINISH_REASON};
 use crate::errors::ReviewApplicationError;
 use crate::ports::inbound::ReviewPort;
 use crate::ports::outbound::LlmPort;
@@ -24,7 +24,9 @@ impl ReviewPort for ReviewService {
             .request_completion(llm_request)
             .map_err(ReviewApplicationError::Llm)?;
 
-        if completion.finish_reason() != "stop" {
+        // A stop reason is required because truncated or interrupted completions
+        // must not be published as complete reviews.
+        if completion.finish_reason() != STOP_FINISH_REASON {
             return Err(ReviewApplicationError::InvalidCompletion(
                 "LLM completion did not stop normally".to_owned(),
             ));
