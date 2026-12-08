@@ -1,3 +1,6 @@
+/// Finish reason returned when an LLM completed generation normally.
+pub const STOP_FINISH_REASON: &str = "stop";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LlmResponse {
     content: Option<String>,
