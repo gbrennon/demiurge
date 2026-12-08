@@ -1,5 +1,6 @@
 use demiurge_domain_value_objects::{AgentCapability, AgentId, AgentRole, AgentStatus};
 
+/// An immutable domain agent with a role, capabilities, and lifecycle status.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Agent {
     id: AgentId,
@@ -9,6 +10,7 @@ pub struct Agent {
 }
 
 impl Agent {
+    /// Creates an active agent with no capabilities.
     pub fn new(id: AgentId, role: AgentRole) -> Self {
         Self {
             id,
@@ -18,22 +20,17 @@ impl Agent {
         }
     }
 
+    /// Returns the agent identity.
     pub fn id(&self) -> &AgentId {
         &self.id
     }
 
-    pub fn role(&self) -> &AgentRole {
-        &self.role
+    /// Returns the role, capabilities, and lifecycle status as one profile.
+    pub fn profile(&self) -> (&AgentRole, &[AgentCapability], AgentStatus) {
+        (&self.role, &self.capabilities, self.status)
     }
 
-    pub fn capabilities(&self) -> &[AgentCapability] {
-        &self.capabilities
-    }
-
-    pub fn status(&self) -> AgentStatus {
-        self.status
-    }
-
+    /// Returns a new agent with the capability granted once.
     pub fn grant_capability(&self, capability: AgentCapability) -> Self {
         let capabilities = self
             .capabilities
@@ -48,6 +45,7 @@ impl Agent {
         }
     }
 
+    /// Returns a new inactive agent without mutating the original.
     pub fn deactivate(&self) -> Self {
         Self {
             status: AgentStatus::INACTIVE,
@@ -73,9 +71,10 @@ mod tests {
         let agent = agent();
 
         assert_eq!(agent.id().as_str(), "agent-1");
-        assert_eq!(agent.role().as_str(), "reviewer");
-        assert_eq!(agent.status(), AgentStatus::ACTIVE);
-        assert!(agent.capabilities().is_empty());
+        let (role, capabilities, status) = agent.profile();
+        assert_eq!(role.as_str(), "reviewer");
+        assert_eq!(status, AgentStatus::ACTIVE);
+        assert!(capabilities.is_empty());
     }
 
     #[test]
@@ -86,7 +85,7 @@ mod tests {
             .grant_capability(capability);
 
         assert_eq!(
-            agent.capabilities(),
+            agent.profile().1,
             &[AgentCapability::new("inspect-diff").unwrap()]
         );
     }
@@ -96,7 +95,7 @@ mod tests {
         let original = agent();
         let inactive = original.deactivate();
 
-        assert_eq!(original.status(), AgentStatus::ACTIVE);
-        assert_eq!(inactive.status(), AgentStatus::INACTIVE);
+        assert_eq!(original.profile().2, AgentStatus::ACTIVE);
+        assert_eq!(inactive.profile().2, AgentStatus::INACTIVE);
     }
 }
