@@ -1,3 +1,7 @@
+mod agent_capability;
+mod agent_id;
+mod agent_role;
+mod agent_status;
 mod branch_name;
 mod commit_sha;
 mod finding_id;
@@ -9,6 +13,10 @@ mod review_id;
 mod review_verdict;
 mod reviewer_id;
 
+pub use agent_capability::AgentCapability;
+pub use agent_id::AgentId;
+pub use agent_role::AgentRole;
+pub use agent_status::AgentStatus;
 pub use branch_name::BranchName;
 pub use commit_sha::CommitSha;
 pub use finding_id::FindingId;
