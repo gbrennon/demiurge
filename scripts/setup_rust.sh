@@ -29,6 +29,9 @@ fi
 
 cargo_bin="${CARGO_HOME:-$HOME/.cargo}/bin"
 export PATH="$cargo_bin:$PATH"
+if [ -n "${GITHUB_PATH:-}" ]; then
+  printf '%s\n' "$cargo_bin" >> "$GITHUB_PATH"
+fi
 
 if ! command -v rustup >/dev/null 2>&1; then
   printf 'ERROR: rustup installation did not provide rustup on PATH.\n' >&2
