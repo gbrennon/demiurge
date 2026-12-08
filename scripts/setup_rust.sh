@@ -16,7 +16,22 @@ case "$coverage_requested" in
 esac
 
 if ! command -v rustup >/dev/null 2>&1; then
-  printf 'ERROR: rustup is required to install rustfmt and clippy.\n' >&2
+  if ! command -v curl >/dev/null 2>&1; then
+    printf 'ERROR: curl is required to install rustup.\n' >&2
+    exit 1
+  fi
+
+  rustup_installer="$(mktemp)"
+  trap 'rm -f "$rustup_installer"' EXIT
+  curl -fsSL --proto '=https' --tlsv1.2 https://sh.rustup.rs -o "$rustup_installer"
+  sh "$rustup_installer" -y --default-toolchain stable --profile minimal
+fi
+
+cargo_bin="${CARGO_HOME:-$HOME/.cargo}/bin"
+export PATH="$cargo_bin:$PATH"
+
+if ! command -v rustup >/dev/null 2>&1; then
+  printf 'ERROR: rustup installation did not provide rustup on PATH.\n' >&2
   exit 1
 fi
 
