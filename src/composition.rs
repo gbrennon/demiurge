@@ -5,7 +5,7 @@ use std::env;
 
 pub struct CompositionRoot {
     review_service: ReviewService,
-    git_host: ForgejoGitHost,
+    _git_host: ForgejoGitHost,
 }
 
 impl CompositionRoot {
@@ -20,7 +20,7 @@ impl CompositionRoot {
                 llm_endpoint,
                 llm_model,
             ))),
-            git_host: ForgejoGitHost::new(git_host_endpoint, git_host_token),
+            _git_host: ForgejoGitHost::new(git_host_endpoint, git_host_token),
         }
     }
 
@@ -37,9 +37,5 @@ impl CompositionRoot {
 
     pub fn review_service(&self) -> &ReviewService {
         &self.review_service
-    }
-
-    pub fn git_host(&self) -> &ForgejoGitHost {
-        &self.git_host
     }
 }
