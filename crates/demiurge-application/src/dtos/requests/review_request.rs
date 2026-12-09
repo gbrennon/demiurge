@@ -16,6 +16,21 @@ impl ReviewRequest {
         }
     }
 
+    pub fn repository(&self) -> &str {
+        &self.repository
+    }
+
+    pub fn pull_request_number(&self) -> u64 {
+        self.pull_request_number
+    }
+
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
+    pub fn diff(&self) -> &str {
+        &self.diff
+    }
     pub fn to_prompt(&self) -> String {
         format!(
             "Review pull request #{number} in {repository}.\nTitle: {title}\nDiff:\n{diff}",
