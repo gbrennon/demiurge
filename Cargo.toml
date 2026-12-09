@@ -11,6 +11,7 @@ members = [
     "crates/demiurge-domain-aggregates",
     "crates/demiurge-application",
     "crates/demiurge-infrastructure-llm",
+    "crates/demiurge-infrastructure-git-host",
 ]
 resolver = "3"
 
