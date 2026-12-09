@@ -32,7 +32,7 @@ impl LlamaCppReview {
             String::from_utf8_lossy(&output.stderr)
         );
         assert!(
-            !output.stdout.is_empty(),
+            !String::from_utf8_lossy(&output.stdout).trim().is_empty(),
             "review output should not be empty"
         );
     }
