@@ -4,7 +4,7 @@ pub struct ReviewResponse {
 }
 
 impl ReviewResponse {
-    pub(crate) fn new(content: String) -> Self {
+    pub fn new(content: String) -> Self {
         Self { content }
     }
 

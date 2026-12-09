@@ -16,7 +16,7 @@ impl ReviewRequest {
         }
     }
 
-    pub(crate) fn to_prompt(&self) -> String {
+    pub fn to_prompt(&self) -> String {
         format!(
             "Review pull request #{number} in {repository}.\nTitle: {title}\nDiff:\n{diff}",
             number = self.pull_request_number,
