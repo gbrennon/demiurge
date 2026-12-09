@@ -59,7 +59,12 @@ transport concerns stay outside the domain crates.
 | `demiurge-domain-entities` | Entities owned by an aggregate | No |
 | `demiurge-domain-aggregates` | Aggregate roots and invariant-preserving transitions | No |
 | `demiurge-application` | Use cases, DTOs, and inbound/outbound ports | No |
-| Infrastructure adapters | LLM, Git hosting, persistence, and transport integrations | Yes |
+| `demiurge-infrastructure-llm` | OpenAI-compatible LLM adapter | Network |
+| `demiurge-infrastructure-git-host` | Forgejo Git-host adapter | Network |
+| `demiurge-presentation-cli` | CLI parsing and review output | Terminal |
+| `demiurge-presentation-daemon` | Line-oriented daemon presentation | Standard I/O |
+| `demiurge-presentation-tui` | Ratatui model and rendering | Terminal |
+| root `demiurge` | Composition root and binary entrypoint | Process/terminal |
 
 ## Current review boundary
 

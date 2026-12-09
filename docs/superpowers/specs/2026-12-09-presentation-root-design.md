@@ -61,11 +61,14 @@ recoverable through quit.
 
 ## Testing and verification
 
-Each presentation crate has unit tests using a fake `ReviewPort`
-implementation. The root has a composition smoke test that constructs the real
-adapter graph with a local HTTP fixture. A separate opt-in VHS-like end-to-end
-test launches the root binary against
-`DEMIURGE_LLM_ENDPOINT=http://192.168.0.2:8080`; it is excluded from ordinary CI
-unless the endpoint is reachable and an explicit environment marker is set.
+Each presentation crate has integration tests under its `tests/integration.rs`
+entrypoint, with child modules under `tests/integration/`. The tests use fake
+`ReviewPort` implementations where appropriate. The root has a composition
+integration test that launches the real binary against a local HTTP fixture. A
+separate opt-in live integration test launches the root binary against the
+configured `DEMIURGE_LLM_ENDPOINT`; it is excluded from ordinary runs unless
+`DEMIURGE_LLAMA_CPP_E2E=1` is set. That test asserts successful process exit and
+non-empty stdout; it does not inspect provider-side logs.
+
 Every crate batch is validated with the repository `just ci` gate plus its
 focused tests, formatting, Clippy, and Semgrep checks before its PR is opened.

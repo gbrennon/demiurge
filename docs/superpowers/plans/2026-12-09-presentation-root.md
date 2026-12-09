@@ -33,13 +33,12 @@ crossterm 0.28, serde_json, ureq, and tiny_http fixtures.
 - Create `crates/demiurge-presentation-cli/src/lib.rs`.
 - Create `crates/demiurge-presentation-cli/src/cli.rs`.
 - Create `crates/demiurge-presentation-cli/src/error.rs`.
-- Create `crates/demiurge-presentation-cli/src/cli_tests.rs`.
-- Modify the root `Cargo.toml` workspace members.
+- Integration tests live under `crates/demiurge-presentation-cli/tests/integration/`.
 
 **Interfaces:**
 
 - Consumes `ReviewPort` and `ReviewRequest`.
-- Produces `Cli::try_parse_from`, `execute<I, P>`, and `CliError`.
+- Produces `Cli::try_parse_from`, `Cli::run_review`, and `CliError`.
 
 ### Test-first steps
 
@@ -65,9 +64,9 @@ demiurge-application = { path = "../demiurge-application" }
   `repository: String`, `pull_request: u64`, `title: String`, and `diff: String`.
 - [ ] Implement `ReviewArgs::to_request` with
   `ReviewRequest::new(repository, pull_request, title, diff)`.
-- [ ] Implement `execute<I, P>(args, port) -> Result<String, CliError>` where
-  `I: IntoIterator<Item = String>` and `P: ReviewPort + ?Sized`. Parse args,
-  call `port.execute`, and return `format!("{}\n", response.content())`.
+- Implement `Cli::run_review<I, P>(args, port) -> Result<String, CliError>`
+  where `I: IntoIterator<Item = String>` and `P: ReviewPort + ?Sized`. Parse
+  args, call `port.execute`, and return `format!("{}\n", response.content())`.
 - [ ] Map clap and application failures into `CliError`; do not terminate.
 
 ### Verification and commit
@@ -83,13 +82,12 @@ demiurge-application = { path = "../demiurge-application" }
 - Create `crates/demiurge-presentation-daemon/src/lib.rs`.
 - Create `crates/demiurge-presentation-daemon/src/daemon.rs`.
 - Create `crates/demiurge-presentation-daemon/src/error.rs`.
-- Create `crates/demiurge-presentation-daemon/src/daemon_tests.rs`.
-- Modify the root `Cargo.toml` workspace members.
+- Integration tests live under `crates/demiurge-presentation-daemon/tests/integration/`.
 
 **Interfaces:**
 
 - Consumes `ReviewPort` and `ReviewRequest`.
-- Produces `Daemon::run<R: BufRead, W: Write>(&self, input: R, output: W)`.
+- Produces `Daemon::run(&self, input, emit)`.
 
 ### Test-first steps
 
@@ -103,8 +101,8 @@ demiurge-application = { path = "../demiurge-application" }
 
 - [ ] Add only `demiurge-application` as a dependency.
 - [ ] Implement `Daemon::run` with `BufRead::lines` and `splitn(4, '\t')`.
-  Parse exactly four fields, construct `ReviewRequest`, call the port, and write
-  either response text or `error: <message>\n`.
+  Parse exactly four fields, construct `ReviewRequest`, call the port, and emit
+  either response text or `error: <message>\n` through the callback.
 - [ ] Continue after request-level parse/application failures; return I/O
   failures to the caller.
 - [ ] Run tests, format, Clippy, Semgrep, and `just ci`.
@@ -118,14 +116,13 @@ demiurge-application = { path = "../demiurge-application" }
 - Create `crates/demiurge-presentation-tui/src/lib.rs`.
 - Create `crates/demiurge-presentation-tui/src/model.rs`.
 - Create `crates/demiurge-presentation-tui/src/render.rs`.
-- Create `crates/demiurge-presentation-tui/src/model_tests.rs`.
-- Modify the root `Cargo.toml` workspace members.
+- Integration tests live under `crates/demiurge-presentation-tui/tests/integration/`.
 
 **Interfaces:**
 
 - Consumes `ReviewPort` and `ReviewRequest`.
 - Produces `TuiModel::submit`, `TuiModel::status`, and
-  `render(&TuiModel, &mut ratatui::Frame)`.
+  `TuiRenderer::draw(&Terminal, &TuiModel)`.
 
 ### Test-first steps
 
@@ -138,8 +135,9 @@ demiurge-application = { path = "../demiurge-application" }
 - [ ] Add `ratatui`, `crossterm`, and `demiurge-application` dependencies.
 - [ ] Implement `TuiModel` with the four review input strings and a
   `TuiStatus` enum. Its `submit(&dyn ReviewPort)` stores response or error.
-- [ ] Implement rendering with a title, input summary, and response/status
-  paragraph. Keep terminal setup and event polling outside the model.
+- [ ] Implement rendering with `TuiRenderer::draw`, a title, input summary, and
+  response/status paragraph. Keep terminal setup and event polling outside the
+  model.
 - [ ] Run tests, format, Clippy, Semgrep, and `just ci`.
 - [ ] Commit each changed file separately.
 
@@ -150,8 +148,8 @@ demiurge-application = { path = "../demiurge-application" }
 - Modify the root `Cargo.toml` dependencies and workspace members.
 - Modify root `src/main.rs`.
 - Create root `src/composition.rs`.
-- Create root `tests/composition.rs`.
-
+- Create root `tests/integration.rs` and nested
+  `tests/integration/composition.rs`.
 **Interfaces:**
 
 - Consumes `OpenAiCompatibleLlm`, `ForgejoGitHost`, presentation crates, and
@@ -164,7 +162,7 @@ demiurge-application = { path = "../demiurge-application" }
 - [ ] Write a local HTTP fixture that returns an OpenAI-compatible completion.
 - [ ] Write a composition test that constructs the real LLM adapter graph,
   sends a `ReviewRequest` through its `ReviewPort`, and asserts returned text.
-- [ ] Run `cargo test --test composition`; expect missing root symbols.
+- [ ] Run `cargo test --test integration`; expect missing root symbols.
 
 ### Implementation steps
 
@@ -186,8 +184,8 @@ demiurge-application = { path = "../demiurge-application" }
 
 **Files:**
 
-- Create root `tests/llama_cpp_review.rs`.
-- Modify root `Cargo.toml` only if a test dependency is needed.
+- Create root `tests/integration.rs` and nested
+  `tests/integration/llama_cpp_review.rs`.
 
 **Interfaces:**
 
@@ -202,14 +200,14 @@ demiurge-application = { path = "../demiurge-application" }
 - [ ] Invoke `env!("CARGO_BIN_EXE_demiurge")` with the CLI review arguments
   and assert successful exit plus nonempty stdout.
 - [ ] Run without the marker:
-  `cargo test --test llama_cpp_review -- --nocapture`.
+  `cargo test --test integration llama_cpp_review -- --nocapture`.
   Expected: skip without contacting the network.
 - [ ] Run against the configured server:
 
 ```sh
 DEMIURGE_LLAMA_CPP_E2E=1 \
 DEMIURGE_LLM_ENDPOINT=http://192.168.0.2:8080 \
-cargo test --test llama_cpp_review -- --nocapture
+    cargo test --test integration llama_cpp_review -- --nocapture
 ```
 
 Expected: the root process exits zero and emits nonempty review text. If the
