@@ -1,0 +1,10 @@
+[package]
+name = "demiurge-presentation-daemon"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+demiurge-application = { path = "../demiurge-application" }
