@@ -57,3 +57,7 @@ The domain model is organized as independently reviewable workspace crates:
 Dependencies point inward from aggregates to entities, value objects, and errors.
 The domain crates contain business behavior only; persistence, transport, CLI,
 and agent integrations belong in outer layers.
+
+See the [domain crates architecture map](docs/domain-crates.md) for navigable
+ASCII diagrams covering crate dependencies, aggregate ownership, application
+interactions, and the current open boundaries.
