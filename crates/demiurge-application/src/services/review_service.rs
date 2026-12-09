@@ -27,13 +27,11 @@ impl ReviewPort for ReviewService {
         // A stop reason is required because truncated or interrupted completions
         // must not be published as complete reviews.
         match completion.finish_reason() {
-            STOP_FINISH_REASON => {}
-            _ => {
-                return Err(ReviewApplicationError::InvalidCompletion(
-                    "LLM completion did not stop normally".to_owned(),
-                ));
-            }
-        }
+            STOP_FINISH_REASON => Ok(()),
+            _ => Err(ReviewApplicationError::InvalidCompletion(
+                "LLM completion did not stop normally".to_owned(),
+            )),
+        }?;
 
         let content = completion.content().ok_or_else(|| {
             ReviewApplicationError::InvalidCompletion(
