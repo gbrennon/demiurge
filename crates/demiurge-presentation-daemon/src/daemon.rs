@@ -10,12 +10,15 @@ impl<'a> Daemon<'a> {
         Self { port }
     }
 
-    pub fn run<R: BufRead>(&self, input: R) -> io::Result<String> {
-        input
-            .lines()
-            .map(|line| line.map(|line| self.process_line(&line)))
-            .collect::<Result<Vec<_>, _>>()
-            .map(|lines| lines.concat())
+    pub fn run<R, F>(&self, input: R, emit: F) -> io::Result<()>
+    where
+        R: BufRead,
+        F: Fn(String) -> io::Result<()>,
+    {
+        for line in input.lines() {
+            emit(self.process_line(&line?))?;
+        }
+        Ok(())
     }
 
     fn process_line(&self, line: &str) -> String {
