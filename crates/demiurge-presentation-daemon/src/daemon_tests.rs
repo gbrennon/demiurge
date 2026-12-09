@@ -23,15 +23,22 @@ impl ReviewPort for RecordingReviewPort {
 }
 
 #[test]
-fn serves_valid_line_and_writes_review_response() {
+fn serves_valid_line_and_emits_review_response() {
     let port = RecordingReviewPort::new();
     let daemon = Daemon::new(&port);
-    let output = daemon
-        .run(Cursor::new("acme/demo\t7\tImprove review\t@@ -1 +1 @@\n"))
+    let output = RefCell::new(Vec::new());
+
+    daemon
+        .run(
+            Cursor::new("acme/demo\t7\tImprove review\t@@ -1 +1 @@\n"),
+            |line| {
+                output.borrow_mut().push(line);
+                Ok(())
+            },
+        )
         .expect("daemon should process valid input");
 
-    assert_eq!(output, "approved\n");
-
+    assert_eq!(&*output.borrow(), &["approved\n"]);
     assert_eq!(port.requests.borrow().len(), 1);
 }
 
@@ -39,13 +46,18 @@ fn serves_valid_line_and_writes_review_response() {
 fn reports_malformed_line_without_calling_review_port() {
     let port = RecordingReviewPort::new();
     let daemon = Daemon::new(&port);
-    let output = daemon
-        .run(Cursor::new("not-enough-fields\n"))
+    let output = RefCell::new(Vec::new());
+
+    daemon
+        .run(Cursor::new("not-enough-fields\n"), |line| {
+            output.borrow_mut().push(line);
+            Ok(())
+        })
         .expect("daemon should report malformed input");
 
     assert_eq!(
-        output,
-        "error: expected repository, number, title, and diff\n"
+        &*output.borrow(),
+        &["error: expected repository, number, title, and diff\n"]
     );
     assert!(port.requests.borrow().is_empty());
 }
