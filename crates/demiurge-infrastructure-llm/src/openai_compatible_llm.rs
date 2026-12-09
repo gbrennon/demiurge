@@ -1,5 +1,5 @@
 use demiurge_application::{LlmError, LlmPort, LlmRequest, LlmResponse};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const CHAT_COMPLETIONS_PATH: &str = "/v1/chat/completions";
 
