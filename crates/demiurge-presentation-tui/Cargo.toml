@@ -10,3 +10,4 @@ path = "src/lib.rs"
 crossterm = "0.28"
 demiurge-application = { path = "../demiurge-application" }
 ratatui = "0.29"
+
