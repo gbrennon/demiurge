@@ -9,6 +9,7 @@ members = [
     "crates/demiurge-domain-value-objects",
     "crates/demiurge-domain-entities",
     "crates/demiurge-domain-aggregates",
+    "crates/demiurge-application",
 ]
 resolver = "3"
 
