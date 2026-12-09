@@ -1,0 +1,15 @@
+[package]
+name = "demiurge-infrastructure-git-host"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+demiurge-application = { path = "../demiurge-application" }
+serde_json = "1"
+ureq = { version = "2.12", features = ["json"] }
+
+[dev-dependencies]
+tiny_http = "0.12"
