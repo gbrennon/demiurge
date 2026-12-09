@@ -1,6 +1,4 @@
-use demiurge::composition::CompositionRoot;
-use demiurge_application::{ReviewPort, ReviewRequest};
-use std::thread;
+use std::{env, process::Command, thread};
 use tiny_http::{Response, Server};
 
 struct CompositionFixture;
@@ -11,35 +9,41 @@ impl CompositionFixture {
         let address = server.server_addr();
         let server_thread = thread::spawn(move || {
             let request = server.recv().expect("receive completion request");
+            assert_eq!(request.url(), "/v1/chat/completions");
             request
                 .respond(Response::from_string(
                     r#"{"choices":[{"message":{"content":"approved"},"finish_reason":"stop"}]}"#,
                 ))
                 .expect("respond with completion");
         });
-        let root = CompositionRoot::new(
-            format!("http://{address}"),
-            "test-model",
-            "https://codeberg.org",
-            None,
-        );
-
-        let response = root
-            .review_service()
-            .execute(ReviewRequest::new(
-                "acme/demo".to_owned(),
-                7,
-                "Improve review".to_owned(),
-                "diff".to_owned(),
-            ))
-            .expect("composition should return review response");
+        let output = Command::new(env!("CARGO_BIN_EXE_demiurge"))
+            .args([
+                "review",
+                "--repository",
+                "acme/demo",
+                "--pull-request",
+                "7",
+                "--title",
+                "Improve review",
+                "--diff",
+                "@@ -1 +1 @@",
+            ])
+            .env("DEMIURGE_LLM_ENDPOINT", format!("http://{address}"))
+            .env("DEMIURGE_LLM_MODEL", "test-model")
+            .output()
+            .expect("launch demiurge binary");
         server_thread.join().expect("server should finish");
 
-        assert_eq!(response.content(), "approved");
+        assert!(
+            output.status.success(),
+            "demiurge exited unsuccessfully: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "approved");
     }
 }
 
 #[test]
-fn composition_routes_review_requests_to_openai_compatible_llm() {
+fn composition_routes_review_requests_to_real_binary() {
     CompositionFixture::run();
 }
