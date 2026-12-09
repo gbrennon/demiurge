@@ -18,8 +18,6 @@ members = [
 ]
 resolver = "3"
 
-[lib]
-path = "src/lib.rs"
 
 [dependencies]
 demiurge-application = { path = "crates/demiurge-application" }
@@ -31,5 +29,14 @@ demiurge-presentation-tui = { path = "crates/demiurge-presentation-tui" }
 crossterm = "0.28"
 ratatui = "0.29"
 
+
 [dev-dependencies]
 tiny_http = "0.12"
+
+[[test]]
+name = "composition"
+path = "tests/composition.rs"
+
+[[test]]
+name = "llama_cpp_review"
+path = "tests/llama_cpp_review.rs"
