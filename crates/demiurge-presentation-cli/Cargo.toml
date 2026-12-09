@@ -1,0 +1,12 @@
+[package]
+name = "demiurge-presentation-cli"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+demiurge-application = { path = "../demiurge-application" }
+thiserror = "2"
