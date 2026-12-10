@@ -83,6 +83,7 @@ The canonical local task commands are:
 | `just test-local` | Run workspace tests without coverage |
 | `just test` or `just coverage` | Run tests and print coverage |
 | `just lint` | Run Clippy with warnings denied |
+| `just semgrep` | Run architecture and dependency rules |
 | `just build` | Build every workspace package |
 | `just ci` | Run formatting, coverage, lint, build, and workflow checks |
 
