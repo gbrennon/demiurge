@@ -91,7 +91,25 @@ while IFS=$'\t' read -r raw_path lines covered percent raw_missing_lines; do
     range_start=""
     range_end=""
     for line in "${missing_lines[@]}"; do
-      if [ -z "$range_start" ]; then
+      if [[ ! "$line" =~ ^[0-9]+$ ]]; then
+        if [ -n "$range_start" ]; then
+          if [ "$range_start" -eq "$range_end" ]; then
+            range="$range_start"
+          else
+            range="$range_start-$range_end"
+          fi
+          if [ -n "$missing_ranges" ]; then
+            missing_ranges+=", "
+          fi
+          missing_ranges+="$range"
+          range_start=""
+          range_end=""
+        fi
+        if [ -n "$missing_ranges" ]; then
+          missing_ranges+=", "
+        fi
+        missing_ranges+="$line"
+      elif [ -z "$range_start" ]; then
         range_start="$line"
         range_end="$line"
       elif [ "$line" -eq $((range_end + 1)) ]; then
@@ -110,16 +128,19 @@ while IFS=$'\t' read -r raw_path lines covered percent raw_missing_lines; do
         range_end="$line"
       fi
     done
-    if [ "$range_start" -eq "$range_end" ]; then
-      range="$range_start"
-    else
-      range="$range_start-$range_end"
+    if [ -n "$range_start" ]; then
+      if [ "$range_start" -eq "$range_end" ]; then
+        range="$range_start"
+      else
+        range="$range_start-$range_end"
+      fi
+      if [ -n "$missing_ranges" ]; then
+        missing_ranges+=", "
+      fi
+      missing_ranges+="$range"
     fi
-    if [ -n "$missing_ranges" ]; then
-      missing_ranges+=", "
-    fi
-    missing_ranges+="$range"
   fi
+  # Row fields: path, lines, missing, percent, and missing ranges.
   printf '%s\t%s\t%s\t%s\t%s\n' "$display_path" "$lines" "$missing" "$percent" "$missing_ranges" >> "$rows_file"
 done < <(
   jq -r '
@@ -150,6 +171,7 @@ missing_width="$(awk -F '\t' '{ if (length($5) > max) max = length($5) } END { p
 separator="$(printf '%*s' $((name_width + missing_width + 25)) '' | tr ' ' '-')"
 printf '\n%-*s %7s %6s %7s %-*s\n' "$name_width" 'Name' 'Stmts' 'Miss' 'Cover' "$missing_width" 'Missing'
 printf '%s\n' "$separator"
+# Keep this field order synchronized with the writer above.
 sort "$rows_file" | while IFS=$'\t' read -r display_path lines missing percent missing_ranges; do
   printf '%-*s %7s %6s %6.1f%% %-*s\n' "$name_width" "$display_path" "$lines" "$missing" "$percent" "$missing_width" "$missing_ranges"
 done
