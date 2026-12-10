@@ -10,6 +10,15 @@ usage() {
   printf 'Usage: %s [--threshold PERCENT] [--input-json PATH]\n' "$0"
 }
 
+threshold_is_valid() {
+  [[ "$1" =~ ^[0-9]+([.][0-9]+)?$ ]] &&
+    awk -v threshold="$1" 'BEGIN { value = threshold + 0; exit !(value > 0 && value <= 100) }'
+}
+
+coverage_passes() {
+  awk -v percent="$1" -v minimum="$2" 'BEGIN { exit !(percent + 0 >= minimum + 0) }'
+}
+
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --threshold)
@@ -35,8 +44,8 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-if ! [[ "$threshold" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
-  printf 'ERROR: coverage threshold must be a non-negative number, got %s.\n' "$threshold" >&2
+if ! threshold_is_valid "$threshold"; then
+  printf 'ERROR: coverage threshold must be greater than 0 and at most 100, got %s.\n' "$threshold" >&2
   exit 2
 fi
 
@@ -68,8 +77,8 @@ if ! jq -e 'type == "object" and .data != null and (.data | length) > 0 and .dat
 fi
 
 file_count="$(jq -r '.data[0].files | length' "$coverage_json")"
-total_lines="$(jq -r '.data[0].totals.lines.count // 0' "$coverage_json")"
-total_covered="$(jq -r '.data[0].totals.lines.covered // 0' "$coverage_json")"
+total_lines="$(jq -r '(.data[0].totals.lines.count // 0) | tonumber | floor' "$coverage_json")"
+total_covered="$(jq -r '(.data[0].totals.lines.covered // 0) | tonumber | floor' "$coverage_json")"
 total_percent="$(jq -r '.data[0].totals.lines.percent // 0' "$coverage_json")"
 
 if [ "$file_count" -eq 0 ] || [ "$total_lines" -eq 0 ]; then
@@ -140,20 +149,20 @@ while IFS=$'\t' read -r raw_path lines covered percent raw_missing_lines; do
       missing_ranges+="$range"
     fi
   fi
-  # Row fields: path, lines, missing, percent, and missing ranges.
+  # rows_file layout: path, lines, missing, percent, and missing ranges.
   printf '%s\t%s\t%s\t%s\t%s\n' "$display_path" "$lines" "$missing" "$percent" "$missing_ranges" >> "$rows_file"
 done < <(
   jq -r '
     .data[0].files[]
-    | select((.summary.lines.count // 0) > 0)
+    | select(((.summary.lines.count // 0) | tonumber) > 0)
     | [
         .filename,
-        .summary.lines.count,
-        .summary.lines.covered,
+        ((.summary.lines.count // 0) | tonumber | floor),
+        ((.summary.lines.covered // 0) | tonumber | floor),
         .summary.lines.percent,
         ([
-          .segments[]
-          | select(.[2] == 0 and .[3] == true and .[4] == true)
+          (.segments // [])[]
+          | select(.[2] == 0 and .[3] == true and .[4] == true and .[5] == false)
           | .[0]
         ] | unique | join(","))
       ]
@@ -178,7 +187,7 @@ done
 printf '%s\n' "$separator"
 printf '%-*s %7s %6s %6.1f%% %*s\n' "$name_width" 'TOTAL' "$total_lines" "$((total_lines - total_covered))" "$total_percent" "$missing_width" ''
 printf '\nCoverage check: '
-if awk -v percent="$total_percent" -v minimum="$threshold" 'BEGIN { exit !(percent + 0 >= minimum + 0) }'; then
+if coverage_passes "$total_percent" "$threshold"; then
   printf 'PASS (>= %s%%)\n' "$threshold"
 else
   printf 'FAIL (< %s%%)\n' "$threshold"
