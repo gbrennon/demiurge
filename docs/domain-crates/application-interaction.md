@@ -5,7 +5,7 @@
 The current application seam follows this interaction path:
 
 ```text
-Inbound adapter
+demiurge-presentation-cli / daemon / tui
       |
       | ReviewRequest
       v
@@ -23,21 +23,14 @@ Inbound adapter
 | LlmPort           |  outbound application contract
 +---------+---------+
           |
-          | conceptual adapter / open
           v
-+-------------------+
-| LLM provider      |
-+---------+---------+
++-------------------------------+
+| OpenAiCompatibleLlm           |  infrastructure adapter
++-------------------------------+
           |
           | LlmResponse
           v
-+-------------------+
-| ReviewService     |
-+---------+---------+
-          |
-          | ReviewResponse text
-          v
-Inbound adapter
+ReviewService -> ReviewResponse text
 ```
 
 ## Current open paths
