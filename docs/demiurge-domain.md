@@ -60,6 +60,13 @@ The model uses value objects instead of raw strings and unvalidated primitives:
 - `ReviewVerdict` represents review outcome.
 - `FindingSeverity` and `FindingStatus` represent finding classification and
   lifecycle.
+- `AgentId`, `AgentRole`, `AgentCapability`, and `AgentStatus` support the
+  implemented `Agent` entity model.
+
+The agent value objects and `Agent` entity exist in the domain crates, but they
+are not integrated into the current review runtime or owned by the
+`PullRequest` aggregate. Their ownership and application integration remain
+open.
 
 ## Lifecycle and behavior
 
