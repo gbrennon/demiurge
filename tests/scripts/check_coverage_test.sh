@@ -15,7 +15,7 @@ cat > "$coverage_json" <<EOF
         {
           "filename": "$repo_root/src/example.rs",
           "summary": {
-            "lines": {"count": 6, "covered": 3, "percent": 50.0}
+            "lines": {"count": 6.0, "covered": 3.0, "percent": 50.0}
           },
           "segments": [
             [1, 1, 1, true, true, false],
@@ -26,12 +26,14 @@ cat > "$coverage_json" <<EOF
             [6, 1, 1, true, true, false],
             [7, 1, 0, true, false, false],
             [8, 1, 0, false, true, false],
+            [9, 1, 0, true, true, true],
+            [10, 1, 0, false, true, false],
             ["unknown", 1, 0, true, true, false]
           ]
         }
       ],
       "totals": {
-        "lines": {"count": 6, "covered": 3, "percent": 50.0}
+        "lines": {"count": 6.0, "covered": 3.0, "percent": 50.0}
       }
     }
   ]
@@ -45,9 +47,8 @@ output="$test_root/output.log"
 
 grep --extended-regexp --quiet 'Name +Stmts +Miss +Cover +Missing' "$output"
 grep --fixed-strings --quiet 'src/example.rs' "$output"
-grep --fixed-strings --quiet '2, 4-5' "$output"
-grep --fixed-strings --quiet 'unknown' "$output"
-if grep --extended-regexp --quiet 'src/example.rs.*(7|8)' "$output"; then
+grep --extended-regexp --quiet 'src/example.rs.*2, 4-5, unknown' "$output"
+if grep --extended-regexp --quiet 'src/example.rs.*(7|8|9|10)' "$output"; then
   printf '%s\n' 'selector included a segment excluded by the fixture conditions' >&2
   exit 1
 fi
@@ -62,6 +63,19 @@ if "$coverage_script" \
   exit 1
 fi
 grep --fixed-strings --quiet 'Coverage check: FAIL (< 90%)' "$fail_output"
+
+for invalid_threshold in 0 100.1; do
+  threshold_output="$test_root/threshold-$invalid_threshold.log"
+  if "$coverage_script" \
+    --threshold "$invalid_threshold" \
+    --input-json "$coverage_json" >"$threshold_output" 2>&1; then
+    printf 'expected threshold %s to fail validation\n' "$invalid_threshold" >&2
+    exit 1
+  fi
+  grep --fixed-strings --quiet \
+    'ERROR: coverage threshold must be greater than 0 and at most 100' \
+    "$threshold_output"
+done
 
 invalid_json="$test_root/invalid.json"
 printf '%s\n' '{"data":[]}' > "$invalid_json"
