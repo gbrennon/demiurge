@@ -19,12 +19,16 @@ test *args:
 test-local:
     ./scripts/run_tests.sh
 
+# Test coverage report rendering with focused fixtures.
+test-scripts:
+    ./tests/scripts/check_coverage_test.sh
+
 # Run Clippy with warnings denied.
 lint:
     ./scripts/check_lint.sh
 
 # Run all local CI checks.
-ci: fmt-check test lint build lint-workflows
+ci: fmt-check test-scripts test lint build lint-workflows
 
 # Format the workspace, optionally forwarding cargo fmt arguments.
 fmt *args:
