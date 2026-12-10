@@ -33,18 +33,20 @@ more stable concepts.
 The application boundary is outside this chain:
 
 ```text
-+--------------------------+       +----------------------------+
-| inbound adapters         |------>| demiurge-application       |
-| CLI / HTTP / Forge       |       | use cases + ports + DTOs   |
-+--------------------------+       +-------------+--------------+
-                                                |
-                                                | depends on contracts,
-                                                | not implementations
-                                                v
-                                  +----------------------------+
-                                  | infrastructure adapters    |
-                                  | LLM / Git / persistence     |
-                                  +----------------------------+
++--------------------------------------+       +----------------------------+
+| demiurge-presentation-cli            |------>|
+| demiurge-presentation-daemon         |       | demiurge-application       |
+| demiurge-presentation-tui            |       | use cases + ports + DTOs   |
++--------------------------------------+       +-------------+--------------+
+                                                           |
+                                                           | depends on contracts,
+                                                           | not implementations
+                                                           v
+                                             +----------------------------+
+                                             | infrastructure adapters    |
+                                             | OpenAI-compatible LLM      |
+                                             | Forgejo Git host           |
+                                             +----------------------------+
 ```
 
 The application layer must not import infrastructure implementations. The

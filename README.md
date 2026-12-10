@@ -8,21 +8,22 @@
 > *"The Demiurge: an overarching entity that evaluates, transforms, and
 > elevates raw code into architectural purity."*
 
-demiurge is an autonomous, multi-agent pull request review orchestrator built
-    in Rust.
+demiurge is an autonomous, multi-agent pull request review orchestrator under
+active construction in Rust.
 
-Inspired by the cosmic entity in *Æon Flux*, demiurge transforms standard
-    single-pass code reviews into a structured, multi-turn, multi-phase
-    review lifecycle.
+The current executable performs a one-shot review through the configured LLM
+adapter. Multi-agent orchestration, multi-turn finding tracking, issue
+conversion, and suggestion management are planned capabilities rather than
+completed runtime behavior.
 
-Instead of shallow syntax checking, demiurge deploys a specialized sub-agent
-    engineering squad responsible to review pull requests, manage issues and
-    suggestions.
+Sub-agents are intended to:
 
-Sub-agents will:
 - plan a review
-- search for bugs, security flaws and architectural violations
-- analyze quality of code
+- search for bugs, security flaws, and architectural violations
+- analyze code quality
+
+The current application boundary returns review text; structured findings are
+not yet persisted into the domain aggregate.
 
 ---
 
@@ -61,3 +62,37 @@ and agent integrations belong in outer layers.
 See the [domain crates architecture map](docs/domain-crates.md) for navigable
 ASCII diagrams covering crate dependencies, aggregate ownership, application
 interactions, and the current open boundaries.
+
+## Testing
+
+The workspace uses Cargo's default integration-test discovery. Each crate with
+integration or end-to-end coverage has one `tests/integration.rs` entrypoint,
+which loads modules from `tests/integration/mod.rs`. The individual test files
+are nested below that directory so Cargo treats the entrypoint as one
+integration-test target.
+
+Run the complete workspace suite with:
+
+```text
+cargo test --workspace --all-targets
+```
+The canonical local task commands are:
+
+| Command | Purpose |
+| --- | --- |
+| `just test-local` | Run workspace tests without coverage |
+| `just test` or `just coverage` | Run tests and print coverage |
+| `just lint` | Run Clippy with warnings denied |
+| `just build` | Build every workspace package |
+| `just ci` | Run formatting, coverage, lint, build, and workflow checks |
+
+The root end-to-end test that contacts a live llama.cpp-compatible server is
+opt-in:
+
+```text
+DEMIURGE_LLAMA_CPP_E2E=1 cargo test --workspace --all-targets
+```
+
+It uses `DEMIURGE_LLM_ENDPOINT` when set and otherwise the configured default
+endpoint. Without `DEMIURGE_LLAMA_CPP_E2E=1`, that test exits without contacting
+the server.
