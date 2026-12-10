@@ -10,3 +10,4 @@ path = "src/lib.rs"
 clap = { version = "4", features = ["derive"] }
 demiurge-application = { path = "../demiurge-application" }
 thiserror = "2"
+
