@@ -1,54 +1,67 @@
 # Application interaction
 
-[Back to Domain crates](../domain-crates.md) · [Detailed domain behavior](../demiurge-domain.md)
+[Back to Domain crates](../domain-crates.md)
 
-The current application seam follows this interaction path:
+[Workspace architecture](../application-architecture.md)
+
+The implemented application seam performs one synchronous LLM call and returns
+its plain-text response:
 
 ```text
-demiurge-presentation-cli / daemon / tui
-      |
-      | ReviewRequest
-      v
-+-------------------+
-| ReviewPort        |  inbound application contract
-+---------+---------+
-          v
-+-------------------+
-| ReviewService     |  application coordination
-+---------+---------+
-          |
-          | LlmRequest
-          v
-+-------------------+
-| LlmPort           |  outbound application contract
-+---------+---------+
-          |
-          v
-+-------------------------------+
-| OpenAiCompatibleLlm           |  infrastructure adapter
-+-------------------------------+
-          |
-          | LlmResponse
-          v
-ReviewService -> ReviewResponse text
+ demiurge-presentation-cli / daemon / tui
+                |
+                | ReviewRequest
+                v
+       +-------------------+
+       | ReviewPort        |  inbound application contract
+       +---------+---------+
+                 v
+       +-------------------+
+       | ReviewService     |  application coordination
+       +---------+---------+
+                 |
+                 | one LlmRequest
+                 v
+       +-------------------+
+       | LlmPort           |  outbound application contract
+       +---------+---------+
+                 |
+                 v
+       +-------------------------------+
+       | OpenAiCompatibleLlm           |  implemented adapter
+       +-------------------------------+
+                 |
+                 | one LlmResponse
+                 v
+       ReviewService -> ReviewResponse text
 ```
 
-## Current open paths
+## Current result handling
 
 ```text
-LlmResponse
+LLM completion
    |
-   +-- finish_reason == "stop" + content -> ReviewResponse
+   +-- finish_reason == "stop" + content -> ReviewResponse plain text
    |
    +-- finish_reason != "stop" ---------> rejected as incomplete
    |
    +-- absent content ------------------> rejected as invalid
-   |
-   +-- structured review result --------> NOT MAPPED TO PullRequest YET
 ```
 
 The LLM exchange types are application-boundary protocol values. They are not
 domain entities and do not own review lifecycle state.
+
+## Open connections
+
+The current path does not connect either of these capabilities:
+
+- structured review output is not mapped into `PullRequest`, `Review`, or
+  `ReviewFinding` domain objects;
+- Git-host fetching is not connected to review execution, so the current modes
+  receive the repository, title, and diff directly.
+
+The implemented `ForgejoGitHost` remains an available infrastructure adapter,
+but `ReviewService` currently depends only on the LLM boundary.
 
 ## Intended future boundary
 
@@ -65,5 +78,5 @@ PullRequest aggregate operation
 Review + ReviewFinding entities
 ```
 
-The future path requires explicit parsing, validation, tool continuation, and
-an aggregate/repository boundary before a review can be considered persisted.
+The future path requires explicit parsing, validation, tool continuation, and an
+aggregate/repository boundary before a review can be considered persisted.
