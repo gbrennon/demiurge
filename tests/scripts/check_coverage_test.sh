@@ -23,7 +23,10 @@ cat > "$coverage_json" <<EOF
             [3, 1, 1, true, true, false],
             [4, 1, 0, true, true, false],
             [5, 1, 0, true, true, false],
-            [6, 1, 1, true, true, false]
+            [6, 1, 1, true, true, false],
+            [7, 1, 0, true, false, false],
+            [8, 1, 0, false, true, false],
+            ["unknown", 1, 0, true, true, false]
           ]
         }
       ],
@@ -43,8 +46,22 @@ output="$test_root/output.log"
 grep --extended-regexp --quiet 'Name +Stmts +Miss +Cover +Missing' "$output"
 grep --fixed-strings --quiet 'src/example.rs' "$output"
 grep --fixed-strings --quiet '2, 4-5' "$output"
+grep --fixed-strings --quiet 'unknown' "$output"
+if grep --extended-regexp --quiet 'src/example.rs.*(7|8)' "$output"; then
+  printf '%s\n' 'selector included a segment excluded by the fixture conditions' >&2
+  exit 1
+fi
 grep --fixed-strings --quiet 'TOTAL' "$output"
 grep --fixed-strings --quiet 'Coverage check: PASS (>= 40%)' "$output"
+
+fail_output="$test_root/fail.log"
+if "$coverage_script" \
+  --threshold 90 \
+  --input-json "$coverage_json" >"$fail_output" 2>&1; then
+  printf '%s\n' 'expected coverage below threshold to fail' >&2
+  exit 1
+fi
+grep --fixed-strings --quiet 'Coverage check: FAIL (< 90%)' "$fail_output"
 
 invalid_json="$test_root/invalid.json"
 printf '%s\n' '{"data":[]}' > "$invalid_json"
