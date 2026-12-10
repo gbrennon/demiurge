@@ -79,14 +79,66 @@ fi
 
 rows_file="$(mktemp)"
 trap 'rm -f "$rows_file"' EXIT
-while IFS=$'\t' read -r raw_path lines covered percent; do
+while IFS=$'\t' read -r raw_path lines covered percent raw_missing_lines; do
   case "$raw_path" in
     "$PWD"/*) display_path="${raw_path#"$PWD"/}" ;;
     *) display_path="$raw_path" ;;
   esac
   missing=$((lines - covered))
-  printf '%s\t%s\t%s\t%s\n' "$display_path" "$lines" "$missing" "$percent" >> "$rows_file"
-done < <(jq -r '.data[0].files[] | select((.summary.lines.count // 0) > 0) | [.filename, .summary.lines.count, .summary.lines.covered, .summary.lines.percent] | @tsv' "$coverage_json")
+  missing_ranges=""
+  if [ -n "$raw_missing_lines" ]; then
+    IFS=',' read -r -a missing_lines <<< "$raw_missing_lines"
+    range_start=""
+    range_end=""
+    for line in "${missing_lines[@]}"; do
+      if [ -z "$range_start" ]; then
+        range_start="$line"
+        range_end="$line"
+      elif [ "$line" -eq $((range_end + 1)) ]; then
+        range_end="$line"
+      else
+        if [ "$range_start" -eq "$range_end" ]; then
+          range="$range_start"
+        else
+          range="$range_start-$range_end"
+        fi
+        if [ -n "$missing_ranges" ]; then
+          missing_ranges+=", "
+        fi
+        missing_ranges+="$range"
+        range_start="$line"
+        range_end="$line"
+      fi
+    done
+    if [ "$range_start" -eq "$range_end" ]; then
+      range="$range_start"
+    else
+      range="$range_start-$range_end"
+    fi
+    if [ -n "$missing_ranges" ]; then
+      missing_ranges+=", "
+    fi
+    missing_ranges+="$range"
+  fi
+  printf '%s\t%s\t%s\t%s\t%s\n' "$display_path" "$lines" "$missing" "$percent" "$missing_ranges" >> "$rows_file"
+done < <(
+  jq -r '
+    .data[0].files[]
+    | select((.summary.lines.count // 0) > 0)
+    | [
+        .filename,
+        .summary.lines.count,
+        .summary.lines.covered,
+        .summary.lines.percent,
+        ([
+          .segments[]
+          | select(.[2] == 0 and .[3] == true and .[4] == true)
+          | .[0]
+        ] | unique | join(","))
+      ]
+    | @tsv
+  ' "$coverage_json"
+)
 
 if [ ! -s "$rows_file" ]; then
   printf 'ERROR: coverage data contains no per-file executable lines; refusing to report success.\n' >&2
@@ -94,14 +146,15 @@ if [ ! -s "$rows_file" ]; then
 fi
 
 name_width="$(awk -F '\t' '{ if (length($1) > max) max = length($1) } END { print (max < 4 ? 4 : max) }' "$rows_file")"
-separator="$(printf '%*s' $((name_width + 31)) '' | tr ' ' '-')"
-printf '\n%-*s %7s %6s %7s\n' "$name_width" 'Name' 'Lines' 'Miss' 'Cover'
+missing_width="$(awk -F '\t' '{ if (length($5) > max) max = length($5) } END { print (max < 7 ? 7 : max) }' "$rows_file")"
+separator="$(printf '%*s' $((name_width + missing_width + 25)) '' | tr ' ' '-')"
+printf '\n%-*s %7s %6s %7s %-*s\n' "$name_width" 'Name' 'Stmts' 'Miss' 'Cover' "$missing_width" 'Missing'
 printf '%s\n' "$separator"
-sort "$rows_file" | while IFS=$'\t' read -r display_path lines missing percent; do
-  printf '%-*s %7s %6s %6.1f%%\n' "$name_width" "$display_path" "$lines" "$missing" "$percent"
+sort "$rows_file" | while IFS=$'\t' read -r display_path lines missing percent missing_ranges; do
+  printf '%-*s %7s %6s %6.1f%% %-*s\n' "$name_width" "$display_path" "$lines" "$missing" "$percent" "$missing_width" "$missing_ranges"
 done
 printf '%s\n' "$separator"
-printf '%-*s %7s %6s %6.1f%%\n' "$name_width" 'TOTAL' "$total_lines" "$((total_lines - total_covered))" "$total_percent"
+printf '%-*s %7s %6s %6.1f%% %*s\n' "$name_width" 'TOTAL' "$total_lines" "$((total_lines - total_covered))" "$total_percent" "$missing_width" ''
 printf '\nCoverage check: '
 if awk -v percent="$total_percent" -v minimum="$threshold" 'BEGIN { exit !(percent + 0 >= minimum + 0) }'; then
   printf 'PASS (>= %s%%)\n' "$threshold"
