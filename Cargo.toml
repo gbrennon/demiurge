@@ -33,10 +33,3 @@ ratatui = "0.29"
 [dev-dependencies]
 tiny_http = "0.12"
 
-[[test]]
-name = "composition"
-path = "tests/composition.rs"
-
-[[test]]
-name = "llama_cpp_review"
-path = "tests/llama_cpp_review.rs"
