@@ -185,6 +185,28 @@ mod tests {
     }
 
     #[test]
+    fn daemon_help_is_not_parsed_as_review_help() {
+        let application = Application::from_arguments(["demiurge", "daemon", "--help"])
+            .expect("daemon help arguments should parse");
+
+        assert!(matches!(
+            application.run(),
+            Err(CompositionError::Container(_))
+        ));
+    }
+
+    #[test]
+    fn tui_help_is_not_parsed_as_review_help() {
+        let application = Application::from_arguments(["demiurge", "tui", "--help"])
+            .expect("TUI help arguments should parse");
+
+        assert!(matches!(
+            application.run(),
+            Err(CompositionError::Container(_))
+        ));
+    }
+
+    #[test]
     fn invalid_mode_is_reported_before_loading_settings() {
         let application = Application::from_arguments([
             "demiurge",

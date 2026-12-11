@@ -79,7 +79,7 @@ impl EncryptedCredentialStore {
         self.connection
             .query_row(
                 "SELECT ciphertext FROM git_host_credentials \
-                 WHERE provider = ?1 AND repository IS NULL",
+                 WHERE provider = ?1 AND (repository IS NULL OR repository = '')",
                 params![provider],
                 |row| row.get(0),
             )
@@ -96,8 +96,13 @@ impl GitHostCredentialProvider for EncryptedCredentialStore {
 
 #[cfg(test)]
 mod tests {
+    use std::thread;
+
+    use demiurge_application::GitHostPort;
+    use demiurge_infrastructure_git_host::ForgejoGitHost;
     use rusqlite::{Connection, params};
     use tempfile::TempDir;
+    use tiny_http::{Response, Server};
 
     use super::EncryptedCredentialStore;
     use crate::sqlite_cipher::SqliteCipher;
@@ -141,6 +146,42 @@ mod tests {
                 params![PROVIDER, REPOSITORY, b"corrupt-ciphertext"],
             )
             .expect("credential inserts");
+    }
+    #[test]
+    fn sends_stored_credential_as_forgejo_authorization_header() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = store_with_schema(&directory, KEY);
+        insert_credential(&directory, PROVIDER, None, KEY, TOKEN);
+
+        let server = Server::http("127.0.0.1:0").expect("bind test server");
+        let endpoint = format!("http://{}", server.server_addr());
+        let server_thread = thread::spawn(move || {
+            let request = server.recv().expect("accept test request");
+            let authorization = request
+                .headers()
+                .iter()
+                .find(|header| header.field.equiv("Authorization"))
+                .map(|header| header.value.as_str().to_owned());
+            request
+                .respond(Response::from_string(
+                    r#"{"number":7,"title":"Improve review","body":"Details","html_url":"https://forgejo.example/acme/demo/pulls/7","head":{"sha":"abc123"}}"#,
+                ))
+                .expect("write test response");
+            authorization
+        });
+        let adapter = ForgejoGitHost::new(endpoint, Box::new(store));
+
+        adapter
+            .fetch_pull_request("acme", "demo", 7)
+            .expect("pull request should parse");
+
+        assert_eq!(
+            server_thread
+                .join()
+                .expect("test server should finish")
+                .as_deref(),
+            Some("token credential-token")
+        );
     }
 
     #[test]
@@ -187,6 +228,20 @@ mod tests {
         let directory = TempDir::new().expect("temporary directory");
         let store = store_with_schema(&directory, KEY);
         insert_credential(&directory, PROVIDER, None, KEY, TOKEN);
+
+        assert_eq!(
+            store
+                .get(PROVIDER, Some(REPOSITORY))
+                .expect("credential reads"),
+            Some(TOKEN.to_owned())
+        );
+    }
+
+    #[test]
+    fn returns_empty_repository_credential_as_global_credential() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = store_with_schema(&directory, KEY);
+        insert_credential(&directory, PROVIDER, Some(""), KEY, TOKEN);
 
         assert_eq!(
             store

@@ -177,9 +177,9 @@ opt-in and uses a separate default endpoint:
 
 ```text
 DEMIURGE_LLAMA_CPP_E2E=1 \
-DEMIURGE_LLM_ENDPOINT=http://192.168.0.2:8080 \
+DEMIURGE_LLAMA_CPP_ENDPOINT=http://192.168.0.2:8080 \
 cargo test --workspace --all-targets
 ```
 
-Set `DEMIURGE_LLM_ENDPOINT` explicitly when the server is elsewhere. Without
+Set `DEMIURGE_LLAMA_CPP_ENDPOINT` explicitly when the server is elsewhere. Without
 `DEMIURGE_LLAMA_CPP_E2E=1`, that test exits without contacting the server.

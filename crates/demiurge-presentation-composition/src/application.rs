@@ -188,7 +188,11 @@ fn selected_mode(args: &[OsString]) -> Result<&str, CompositionError> {
 }
 
 fn has_help(args: &[OsString]) -> bool {
-    args.iter()
+    matches!(
+        args.get(1).and_then(|argument| argument.to_str()),
+        Some("review" | "--help" | "-h")
+    ) && args
+        .iter()
         .any(|argument| argument == "--help" || argument == "-h")
 }
 

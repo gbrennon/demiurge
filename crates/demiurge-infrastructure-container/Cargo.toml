@@ -19,4 +19,5 @@ thiserror = "2"
 toml = "0.8"
 
 [dev-dependencies]
+tiny_http = "0.12"
 tempfile = "3"
