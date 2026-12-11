@@ -1,4 +1,6 @@
 mod tests {
+    #[cfg(unix)]
+    use std::fs;
     use std::path::PathBuf;
 
     #[cfg(unix)]
@@ -7,6 +9,35 @@ mod tests {
     use demiurge_presentation_composition::{Application, CompositionError, ConfigArgs};
     #[cfg(unix)]
     use std::os::unix::ffi::OsStringExt;
+
+    #[cfg(unix)]
+    #[test]
+    fn extracts_attached_non_utf8_config_path_from_temp_file() {
+        let mut filename = b"demiurge-config-".to_vec();
+        filename.extend(std::process::id().to_string().bytes());
+        filename.extend([0xff, b'.', b't', b'o', b'm', b'l']);
+
+        let mut path = std::env::temp_dir();
+        path.push(OsString::from_vec(filename));
+        fs::write(&path, b"config").expect("temporary config file should be created");
+
+        let mut attached_argument = OsString::from("--config=");
+        attached_argument.push(path.as_os_str());
+        let result = ConfigArgs::extract([
+            OsString::from("demiurge"),
+            attached_argument,
+            OsString::from("review"),
+        ]);
+        fs::remove_file(&path).expect("temporary config file should be removed");
+
+        let (config_path, forwarded) =
+            result.expect("attached non-UTF8 config path should be extracted");
+        assert_eq!(config_path, path);
+        assert_eq!(
+            forwarded,
+            [OsString::from("demiurge"), OsString::from("review")]
+        );
+    }
 
     #[test]
     fn extracts_config_before_mode_and_removes_global_option() {

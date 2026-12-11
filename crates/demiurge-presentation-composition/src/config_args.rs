@@ -4,6 +4,26 @@ use std::path::PathBuf;
 
 use crate::application::CompositionError;
 
+#[cfg(unix)]
+fn attached_config_path(argument: &OsStr) -> Option<Result<PathBuf, CompositionError>> {
+    use std::os::unix::ffi::{OsStrExt, OsStringExt};
+
+    let suffix = argument.as_bytes().strip_prefix(b"--config=")?;
+    if suffix.is_empty() || suffix.first() == Some(&b'-') {
+        return Some(Err(CompositionError::MissingConfigPath));
+    }
+    Some(Ok(PathBuf::from(OsString::from_vec(suffix.to_vec()))))
+}
+
+#[cfg(not(unix))]
+fn attached_config_path(argument: &OsStr) -> Option<Result<PathBuf, CompositionError>> {
+    let value = argument.to_str()?.strip_prefix("--config=")?;
+    if value.is_empty() || value.starts_with('-') {
+        return Some(Err(CompositionError::MissingConfigPath));
+    }
+    Some(Ok(PathBuf::from(value)))
+}
+
 fn is_option_like_path(argument: &OsStr) -> bool {
     argument
         .as_encoded_bytes()
@@ -46,18 +66,11 @@ impl ConfigArgs {
                 }
                 return Err(CompositionError::MissingConfigPath);
             }
-
-            if let Some(value) = argument
-                .to_str()
-                .and_then(|argument| argument.strip_prefix("--config="))
-            {
+            if let Some(path) = attached_config_path(&argument) {
                 if seen_config.replace(true) {
                     return Err(CompositionError::DuplicateConfig);
                 }
-                if value.is_empty() || value.starts_with('-') {
-                    return Err(CompositionError::MissingConfigPath);
-                }
-                config_path.set(Some(PathBuf::from(value)));
+                config_path.set(Some(path?));
                 return Ok(());
             }
             remaining.borrow_mut().push(argument);
