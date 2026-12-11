@@ -29,11 +29,11 @@ crate responsibilities, runtime path, and implemented versus open boundaries.
 
 ## Current runtime path
 
-Each mode builds the same application service. The presentation layer creates a
-review request, `ReviewService` makes one LLM request through the
-OpenAI-compatible adapter, and the selected mode emits the returned text. The
-Forgejo Git-host adapter is implemented and constructed at startup, but it is
-not connected to this review path yet.
+Each mode uses the same application service. The presentation-composition crate
+owns mode dispatch and builds the infrastructure container. The container
+supplies `ReviewService` with the configured LLM adapter for the current path.
+The Forgejo Git-host adapter is implemented and available from the container,
+but it is not connected to this review path yet.
 
 ## Usage
 
@@ -58,8 +58,8 @@ The daemon request fields are repository, pull-request number, title, and diff.
 Successful requests print the plain-text LLM response; malformed requests and
 application failures are printed as `error:` lines.
 
-Run the interactive terminal mode with the request values supplied through the
-same environment variables used to initialize its screen:
+Run the compatibility TUI with the request values supplied through environment
+variables:
 
 ```text
 DEMIURGE_REPOSITORY=acme/demo \
@@ -69,20 +69,47 @@ DEMIURGE_DIFF="@@ -1 +1 @@" \
 cargo run -- tui
 ```
 
-Press Enter to submit the current request and Escape to leave the TUI.
+Press Enter to submit the current request and Escape to leave the TUI. Settings
+management in the TUI is deferred.
 
 ## Configuration
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `DEMIURGE_LLM_ENDPOINT` | `http://127.0.0.1:8080` | LLM server endpoint. |
-| `DEMIURGE_LLM_MODEL` | `default` | Model name sent to the provider. |
-| `DEMIURGE_GIT_HOST_ENDPOINT` | `https://codeberg.org` | Forgejo endpoint. |
-| `DEMIURGE_GIT_HOST_TOKEN` | unset | Optional Git-host token. |
-| `DEMIURGE_REPOSITORY` | empty | TUI repository value. |
-| `DEMIURGE_PULL_REQUEST` | `0` | TUI pull-request number. |
-| `DEMIURGE_TITLE` | empty | TUI title value. |
-| `DEMIURGE_DIFF` | empty | TUI diff value. |
+Normal execution loads a TOML settings file before building the application
+service. If no path is supplied, Demiurge reads
+`.config/demiurge/config.toml` relative to the current working directory.
+Pass an alternate file with the global `--config PATH` option, either before
+or after the mode:
+
+```text
+cargo run -- --config ./settings.toml review \
+  --repository acme/demo \
+  --pull-request 7 \
+  --title "Improve review" \
+  --diff "@@ -1 +1 @@"
+```
+
+The file contains the LLM and Git-host endpoints:
+
+```toml
+[llm]
+endpoint = "http://127.0.0.1:8080"
+model = "default"
+
+[git_host]
+endpoint = "https://codeberg.org"
+```
+
+Normal execution also requires `DEMIURGE_ENCRYPTION_KEY`, supplied externally
+through the environment. It protects the encrypted Git-host credential store;
+the key and credential values do not belong in the TOML file or in source
+control. The store is located below `XDG_CONFIG_HOME` when set, or
+`$HOME/.config/demiurge/credentials.sqlite3` otherwise.
+
+`review --help` is handled before settings loading, so it does not require a
+settings file, encryption key, or LLM server. The compatibility TUI still
+initializes its current request from `DEMIURGE_REPOSITORY`,
+`DEMIURGE_PULL_REQUEST`, `DEMIURGE_TITLE`, and `DEMIURGE_DIFF`; interactive
+settings management remains deferred.
 
 The LLM adapter sends requests to the provider's OpenAI-compatible chat
 completion endpoint. The Git-host settings do not affect the current review

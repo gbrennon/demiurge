@@ -6,8 +6,8 @@ on the domain model and its lifecycle rules.
 
 ## Workspace map
 
-The workspace contains four domain crates, one application crate, two
-infrastructure adapters, three presentation crates, and the root binary.
+The workspace contains four domain crates, one application crate, three
+infrastructure crates, four presentation crates, and the root binary.
 
 ### Domain
 
@@ -27,6 +27,8 @@ infrastructure adapters, three presentation crates, and the root binary.
 
 ### Infrastructure
 
+- [`demiurge-infrastructure-container`](crates/demiurge-infrastructure-container.md)
+  loads settings and composes infrastructure providers.
 - [`demiurge-infrastructure-llm`](crates/demiurge-infrastructure-llm.md)
   provides the OpenAI-compatible LLM adapter.
 - [`demiurge-infrastructure-git-host`](crates/demiurge-infrastructure-git-host.md)
@@ -34,6 +36,8 @@ infrastructure adapters, three presentation crates, and the root binary.
 
 ### Presentation
 
+- [`demiurge-presentation-composition`](crates/demiurge-presentation-composition.md)
+  owns runtime composition and mode dispatch.
 - [`demiurge-presentation-cli`](crates/demiurge-presentation-cli.md) provides
   the command-line review entrypoint.
 - [`demiurge-presentation-daemon`](crates/demiurge-presentation-daemon.md)
@@ -43,50 +47,58 @@ infrastructure adapters, three presentation crates, and the root binary.
 
 ### Root binary
 
-- [`demiurge`](../README.md) selects a mode, builds the runtime composition,
-  and starts the process.
+- [`demiurge`](../README.md) delegates startup to the composition crate.
 
 ## Implemented runtime path
 
-All three presentation modes submit the same kind of review request to the
-application service:
+The root binary delegates to the presentation-composition crate. That crate
+loads the settings file, builds the infrastructure container, creates one
+`ReviewService`, and dispatches the selected mode:
 
 ```text
-review CLI / daemon / TUI
-          |
-          v
-    ReviewService
-          |
-          | one LLM request
-          v
-       LlmPort
-          |
-          v
- OpenAiCompatibleLlm
-          |
-          | plain-text completion
-          v
- review CLI / daemon / TUI response
+root binary
+    |
+    v
+presentation composition
+    |
+    v
+review CLI / daemon / compatibility TUI
+    |
+    v
+ReviewService
+    |
+    | one LLM request
+    v
+LlmPort
+    |
+    v
+OpenAiCompatibleLlm
+    |
+    | plain-text completion
+    v
+review CLI / daemon / compatibility TUI response
 ```
 
-`ReviewService` validates the completion shape needed for a usable text result
-and returns a plain-text response to the presentation layer. The root binary
-constructs this service with `OpenAiCompatibleLlm`, using the configured
-endpoint and model.
+Normal execution reads `.config/demiurge/config.toml` unless `--config PATH`
+selects another settings file. The container reads the LLM and Git-host
+endpoints from that TOML and requires `DEMIURGE_ENCRYPTION_KEY` from the
+external environment for encrypted credential storage. `review --help` is
+handled before settings loading.
 
 ## Implemented versus open boundaries
 
-- The CLI, daemon, TUI, application service, and OpenAI-compatible LLM adapter
-  participate in the current review path.
-- `ForgejoGitHost` is implemented and constructed by the composition root, but
-  it is not currently connected to review execution. The current modes receive
-  the repository, title, and diff as input rather than fetching them from
-  Forgejo.
+- The CLI, daemon, compatibility TUI, composition crate, container,
+  application service, and OpenAI-compatible LLM adapter participate in the
+  current review path.
+- `ForgejoGitHost` is implemented and can be provided by the container, but it
+  is not currently connected to review execution. The current modes receive the
+  repository, title, and diff as input rather than fetching them from Forgejo.
 - Mapping a plain-text LLM completion into structured domain reviews and
   findings remains open. No persisted review lifecycle is created by the
   current application flow.
-- Multi-agent orchestration, issue conversion, suggestion management, support
-  for other LLM providers, and support for other Git hosts remain planned.
+- TUI settings management, multi-agent orchestration, issue conversion,
+  suggestion management, support for other LLM providers, and support for
+  other Git hosts remain planned.
 
 For the domain-only dependency direction and aggregate boundaries, see the
 [domain crates map](domain-crates.md) and its
