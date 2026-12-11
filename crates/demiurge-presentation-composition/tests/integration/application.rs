@@ -163,14 +163,14 @@ mod tests {
 
     #[test]
     fn review_help_runs_without_loading_a_settings_file() {
-        Application::from_iter(["demiurge", "review", "--help"])
+        Application::from_arguments(["demiurge", "review", "--help"])
             .expect("help arguments should parse")
             .run()
             .expect("help should not require a settings file");
     }
     #[test]
     fn review_help_ignores_config_before_mode() {
-        Application::from_iter(["demiurge", "--config", "settings.toml", "review", "--help"])
+        Application::from_arguments(["demiurge", "--config", "settings.toml", "review", "--help"])
             .expect("help arguments should parse")
             .run()
             .expect("help should not load the settings file");
@@ -178,7 +178,7 @@ mod tests {
 
     #[test]
     fn review_help_ignores_config_after_mode() {
-        Application::from_iter(["demiurge", "review", "--config", "settings.toml", "--help"])
+        Application::from_arguments(["demiurge", "review", "--config", "settings.toml", "--help"])
             .expect("help arguments should parse")
             .run()
             .expect("help should not load the settings file");
@@ -186,7 +186,7 @@ mod tests {
 
     #[test]
     fn invalid_mode_is_reported_before_loading_settings() {
-        let application = Application::from_iter([
+        let application = Application::from_arguments([
             "demiurge",
             "--config",
             "/definitely/missing/settings.toml",

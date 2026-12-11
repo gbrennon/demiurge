@@ -86,10 +86,10 @@ pub struct Application {
 
 impl Application {
     pub fn from_args() -> Result<Application, CompositionError> {
-        Self::from_iter(env::args_os())
+        Self::from_arguments(env::args_os())
     }
 
-    pub fn from_iter<I>(args: I) -> Result<Application, CompositionError>
+    pub fn from_arguments<I>(args: I) -> Result<Application, CompositionError>
     where
         I: IntoIterator,
         I::Item: Into<OsString>,
