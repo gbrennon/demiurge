@@ -1,7 +1,12 @@
 mod tests {
     use std::path::PathBuf;
 
+    #[cfg(unix)]
+    use std::ffi::OsString;
+
     use demiurge_presentation_composition::{Application, CompositionError, ConfigArgs};
+    #[cfg(unix)]
+    use std::os::unix::ffi::OsStringExt;
 
     #[test]
     fn extracts_config_before_mode_and_removes_global_option() {
@@ -87,6 +92,30 @@ mod tests {
 
         assert!(matches!(result, Err(CompositionError::MissingConfigPath)));
     }
+    #[cfg(unix)]
+    #[test]
+    fn rejects_invalid_utf8_option_like_config_paths() {
+        let invalid_path = OsString::from_vec(vec![b'-', 0xff]);
+
+        let separate_result = ConfigArgs::extract([
+            OsString::from("demiurge"),
+            OsString::from("--config"),
+            invalid_path.clone(),
+        ]);
+        assert!(matches!(
+            separate_result,
+            Err(CompositionError::MissingConfigPath)
+        ));
+
+        let mut attached_argument = OsString::from("--config=");
+        attached_argument.push(invalid_path);
+        let attached_result = ConfigArgs::extract([OsString::from("demiurge"), attached_argument]);
+        assert!(matches!(
+            attached_result,
+            Err(CompositionError::MissingConfigPath)
+        ));
+    }
+
     #[test]
     fn rejects_duplicate_config_options() {
         let result = ConfigArgs::extract([
