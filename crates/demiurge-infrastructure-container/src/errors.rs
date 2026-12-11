@@ -11,4 +11,9 @@ pub enum CredentialError {
 }
 
 #[derive(Debug, thiserror::Error)]
-pub enum ContainerError {}
+pub enum ContainerError {
+    #[error("settings file I/O failed")]
+    Io(#[source] std::io::Error),
+    #[error("settings TOML parsing failed")]
+    Toml(#[source] toml::de::Error),
+}
