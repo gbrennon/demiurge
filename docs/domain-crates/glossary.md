@@ -3,17 +3,19 @@
 [Back to Domain crates](../domain-crates.md) · [Detailed domain behavior](../demiurge-domain.md)
 
 These terms describe the current architecture. Terms marked **open** require a
-domain decision before they should be treated as implemented concepts.
+domain decision or runtime connection before the related capability is complete.
 
 ## Aggregate root
 
 The boundary through which an aggregate's state changes are requested.
-`PullRequest` is the current root.
+`PullRequest` is the current root, while nested entities also expose immutable
+copy-returning transition methods.
 
 ## Entity
 
 A domain object with identity, owned by an aggregate. `Review` and
-`ReviewFinding` are current entities.
+`ReviewFinding` are current entities. `Agent` is an implemented entity model
+whose aggregate ownership remains open.
 
 ## Value object
 
@@ -50,8 +52,9 @@ The identity associated with a submitted review, currently represented by
 
 ## Agent
 
-**Open.** A proposed domain entity with role, capabilities, and lifecycle. It
-currently has no aggregate owner.
+An implemented domain entity model with an identifier, role, capabilities, and
+status. Its aggregate ownership and integration with the application review
+flow are **open**. The current runtime does not orchestrate it.
 
 ## Review agent
 
