@@ -75,3 +75,18 @@ implementation, focused tests passed:
   passed.
 - `just ci`: exit 0; format, coverage, and workflow checks completed.
 - `just semgrep`: exit 0; 0 findings across 76 files with 23 rules.
+
+## Durable Git-host documentation
+
+Updated `docs/crates/demiurge-infrastructure-git-host.md` to describe
+injected credential-provider construction, encrypted SQLite storage in the XDG
+configuration directory, external `DEMIURGE_ENCRYPTION_KEY`, and request-time
+credential resolution. No secret values or TUI token settings were added.
+`git diff --check` passed; both changed relative Markdown links resolve; and
+the stale optional-token and secret-like scan found no matches.
+
+Verification:
+
+- `just ci`: exit 0; format, tests, coverage (90.5%, threshold passed), lint,
+  build, and workflow checks completed.
+- `just semgrep`: exit 0; 0 findings across 76 targets and 23 rules.
