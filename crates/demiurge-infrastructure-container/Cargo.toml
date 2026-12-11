@@ -1,0 +1,19 @@
+[package]
+name = "demiurge-infrastructure-container"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+base64 = "0.22"
+demiurge-application = { path = "../demiurge-application" }
+demiurge-infrastructure-git-host = { path = "../demiurge-infrastructure-git-host" }
+demiurge-infrastructure-llm = { path = "../demiurge-infrastructure-llm" }
+fernet = "0.2"
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.10"
+thiserror = "2"
+toml = "0.8"
