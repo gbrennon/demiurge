@@ -44,6 +44,19 @@ impl EncryptedCredentialStore {
         transaction
             .execute(
                 "DELETE FROM git_host_credentials \
+                 WHERE repository IS NULL \
+                   AND rowid NOT IN (\
+                       SELECT MIN(rowid) \
+                       FROM git_host_credentials \
+                       WHERE repository IS NULL \
+                       GROUP BY provider\
+                   )",
+                [],
+            )
+            .map_err(CredentialError::Database)?;
+        transaction
+            .execute(
+                "DELETE FROM git_host_credentials \
                  WHERE repository = '' \
                    AND EXISTS (\
                        SELECT 1 FROM git_host_credentials AS canonical \
@@ -329,6 +342,33 @@ mod tests {
             rusqlite::Error::SqliteFailure(error, _)
                 if error.code == rusqlite::ErrorCode::ConstraintViolation
         ));
+    }
+    #[test]
+    fn normalizes_duplicate_null_global_credentials_before_index_creation() {
+        let directory = TempDir::new().expect("temporary directory");
+        create_legacy_database(&directory);
+        insert_credential(&directory, PROVIDER, None, KEY, "first-null-token");
+        insert_credential(&directory, PROVIDER, None, KEY, "second-null-token");
+
+        let store = store_with_schema(&directory, KEY);
+
+        assert_eq!(
+            store
+                .get(PROVIDER, Some(REPOSITORY))
+                .expect("credential reads"),
+            Some("first-null-token".to_owned())
+        );
+
+        let connection = Connection::open(database_path(&directory)).expect("database opens");
+        let count = connection
+            .query_row(
+                "SELECT COUNT(*) FROM git_host_credentials \
+                 WHERE provider = ?1 AND repository IS NULL",
+                params![PROVIDER],
+                |row| row.get::<_, i64>(0),
+            )
+            .expect("global credentials query");
+        assert_eq!(count, 1);
     }
 
     #[test]
