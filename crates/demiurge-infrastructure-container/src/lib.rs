@@ -5,4 +5,4 @@ mod settings;
 mod sqlite_cipher;
 
 pub use container::Container;
-pub use errors::ContainerError;
+pub use errors::{ContainerError, CredentialError};

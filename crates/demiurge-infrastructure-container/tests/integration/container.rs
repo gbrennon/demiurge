@@ -4,10 +4,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
-use demiurge_infrastructure_container::{Container, ContainerError};
+use demiurge_infrastructure_container::{Container, ContainerError, CredentialError};
 use tempfile::TempDir;
-
-const ENCRYPTION_KEY: &str = "task-3-integration-encryption-key";
 
 fn environment_lock() -> &'static Mutex<()> {
     static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
@@ -82,6 +80,20 @@ endpoint = "https://git.example.test"
     path
 }
 
+fn test_encryption_key(directory: &TempDir) -> String {
+    format!("task-3-integration-{}", directory.path().display())
+}
+
+#[test]
+fn exposes_credential_error_payload_at_public_boundary() {
+    let error = ContainerError::Credential(CredentialError::InvalidKey);
+
+    assert!(matches!(
+        error,
+        ContainerError::Credential(CredentialError::InvalidKey)
+    ));
+}
+
 fn credentials_path(config_home: &Path) -> PathBuf {
     config_home.join("demiurge").join("credentials.sqlite3")
 }
@@ -92,10 +104,11 @@ fn constructs_all_public_providers_from_toml_settings() {
     let settings_directory = TempDir::new().expect("settings directory");
     let xdg_directory = TempDir::new().expect("XDG config directory");
     let home_directory = TempDir::new().expect("home directory");
+    let encryption_key = test_encryption_key(&settings_directory);
     let _environment = EnvironmentGuard::set(
         Some(xdg_directory.path()),
         home_directory.path(),
-        Some(ENCRYPTION_KEY),
+        Some(&encryption_key),
     );
 
     let container = Container::from_settings_path(write_settings(&settings_directory))
@@ -112,8 +125,8 @@ fn uses_home_config_fallback_when_xdg_config_home_is_missing() {
     let _lock = environment_lock().lock().expect("environment lock");
     let settings_directory = TempDir::new().expect("settings directory");
     let home_directory = TempDir::new().expect("home directory");
-    let _environment = EnvironmentGuard::set(None, home_directory.path(), Some(ENCRYPTION_KEY));
-
+    let encryption_key = test_encryption_key(&settings_directory);
+    let _environment = EnvironmentGuard::set(None, home_directory.path(), Some(&encryption_key));
     Container::from_settings_path(write_settings(&settings_directory)).expect("container");
 
     let fallback_config = home_directory.path().join(".config");
