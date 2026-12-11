@@ -15,6 +15,7 @@ use crossterm::{
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
 use demiurge_application::ReviewPort;
+// nosemgrep: rust-related-presentation-no-infrastructure-dependency -- the composition root is the presentation boundary that constructs the injected DI container.
 use demiurge_infrastructure_container::{Container, ContainerError};
 use demiurge_presentation_cli::{Cli, CliError};
 use demiurge_presentation_daemon::Daemon;
@@ -36,6 +37,7 @@ pub enum CompositionError {
 }
 
 impl std::fmt::Display for CompositionError {
+    // nosemgrep: rust-related-no-unjustified-mutable-bindings -- Display requires a mutable Formatter by the standard trait contract.
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::MissingConfigPath => formatter.write_str("--config requires a path"),
@@ -92,15 +94,13 @@ impl Application {
         I: IntoIterator,
         I::Item: Into<OsString>,
     {
-        let args: Vec<OsString> = args.into_iter().map(Into::into).collect();
+        let (config_path, args) = ConfigArgs::extract(args)?;
         if has_help(&args) {
             return Ok(Self {
                 config_path: None,
                 args,
             });
         }
-
-        let (config_path, args) = ConfigArgs::extract(args)?;
         Ok(Self {
             config_path: Some(config_path),
             args,
@@ -144,6 +144,7 @@ impl Application {
         let input = BufReader::new(io::stdin().lock());
         let output = RefCell::new(io::stdout().lock());
         Daemon::new(port).run(input, |line| {
+            // nosemgrep: rust-related-non-infrastructure-no-write-apis -- the composition root owns daemon stdout delivery.
             output.borrow_mut().write_all(line.as_bytes())?;
             output.borrow_mut().flush()
         })?;

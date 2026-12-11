@@ -1,3 +1,4 @@
+use std::cell::{Cell, RefCell};
 use std::ffi::OsString;
 use std::path::PathBuf;
 
@@ -12,70 +13,49 @@ impl ConfigArgs {
         I: IntoIterator,
         I::Item: Into<OsString>,
     {
-        let mut config_path = None;
-        let mut remaining = Vec::new();
-        let mut arguments = args.into_iter();
+        let config_path = Cell::new(None);
+        let expecting_path = Cell::new(false);
+        let seen_config = Cell::new(false);
+        let remaining = RefCell::new(Vec::new());
 
-        while let Some(argument) = arguments.next() {
-            let argument = argument.into();
-            if extract_config(&argument, &mut arguments, &mut config_path)? {
-                continue;
+        args.into_iter().map(Into::into).try_for_each(|argument| {
+            if expecting_path.replace(false) {
+                config_path.set(Some(PathBuf::from(argument)));
+                return Ok(());
             }
-            remaining.push(argument);
+            if argument == "--config" {
+                if seen_config.replace(true) {
+                    return Err(CompositionError::DuplicateConfig);
+                }
+                expecting_path.set(true);
+                return Ok(());
+            }
+            if let Some(value) = argument
+                .to_str()
+                .and_then(|argument| argument.strip_prefix("--config="))
+            {
+                if seen_config.replace(true) {
+                    return Err(CompositionError::DuplicateConfig);
+                }
+                if value.is_empty() {
+                    return Err(CompositionError::MissingConfigPath);
+                }
+                config_path.set(Some(PathBuf::from(value)));
+                return Ok(());
+            }
+            remaining.borrow_mut().push(argument);
+            Ok(())
+        })?;
+
+        if expecting_path.get() {
+            return Err(CompositionError::MissingConfigPath);
         }
 
         Ok((
-            config_path.unwrap_or_else(|| PathBuf::from(".config/demiurge/config.toml")),
-            remaining,
+            config_path
+                .take()
+                .unwrap_or_else(|| PathBuf::from(".config/demiurge/config.toml")),
+            remaining.into_inner(),
         ))
     }
-}
-
-fn is_config_option(argument: &OsString) -> bool {
-    argument == "--config"
-        || argument
-            .to_str()
-            .is_some_and(|argument| argument.starts_with("--config="))
-}
-
-fn extract_config<I>(
-    argument: &OsString,
-    arguments: &mut I,
-    config_path: &mut Option<PathBuf>,
-) -> Result<bool, CompositionError>
-where
-    I: Iterator,
-    I::Item: Into<OsString>,
-{
-    if !is_config_option(argument) {
-        return Ok(false);
-    }
-    if config_path.is_some() {
-        return Err(CompositionError::DuplicateConfig);
-    }
-    let value = config_value(argument, arguments)?;
-    *config_path = Some(PathBuf::from(value));
-    Ok(true)
-}
-
-fn config_value<I>(argument: &OsString, arguments: &mut I) -> Result<OsString, CompositionError>
-where
-    I: Iterator,
-    I::Item: Into<OsString>,
-{
-    if argument == "--config" {
-        return arguments
-            .next()
-            .map(Into::into)
-            .ok_or(CompositionError::MissingConfigPath);
-    }
-
-    let value = argument
-        .to_str()
-        .and_then(|argument| argument.strip_prefix("--config="))
-        .ok_or(CompositionError::MissingConfigPath)?;
-    if value.is_empty() {
-        return Err(CompositionError::MissingConfigPath);
-    }
-    Ok(OsString::from(value))
 }

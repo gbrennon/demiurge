@@ -78,4 +78,19 @@ mod tests {
             .run()
             .expect("help should not require a settings file");
     }
+    #[test]
+    fn review_help_ignores_config_before_mode() {
+        Application::from_iter(["demiurge", "--config", "settings.toml", "review", "--help"])
+            .expect("help arguments should parse")
+            .run()
+            .expect("help should not load the settings file");
+    }
+
+    #[test]
+    fn review_help_ignores_config_after_mode() {
+        Application::from_iter(["demiurge", "review", "--config", "settings.toml", "--help"])
+            .expect("help arguments should parse")
+            .run()
+            .expect("help should not load the settings file");
+    }
 }
