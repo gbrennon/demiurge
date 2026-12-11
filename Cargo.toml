@@ -22,16 +22,10 @@ resolver = "3"
 
 
 [dependencies]
-demiurge-application = { path = "crates/demiurge-application" }
-demiurge-infrastructure-git-host = { path = "crates/demiurge-infrastructure-git-host" }
-demiurge-infrastructure-llm = { path = "crates/demiurge-infrastructure-llm" }
-demiurge-presentation-cli = { path = "crates/demiurge-presentation-cli" }
-demiurge-presentation-daemon = { path = "crates/demiurge-presentation-daemon" }
-demiurge-presentation-tui = { path = "crates/demiurge-presentation-tui" }
-crossterm = "0.28"
-ratatui = "0.29"
+demiurge-presentation-composition = { path = "crates/demiurge-presentation-composition" }
 
 
 [dev-dependencies]
 tiny_http = "0.12"
+tempfile = "3"
 
