@@ -1,3 +1,4 @@
+use crate::GitHostCredentialProvider;
 use demiurge_application::{GitHostError, GitHostPort, GitPullRequest};
 use serde_json::Value;
 
@@ -5,14 +6,16 @@ const PULL_REQUESTS_PATH: &str = "/api/v1/repos";
 
 pub struct ForgejoGitHost {
     endpoint: String,
-    token: Option<String>,
+    credentials: Box<dyn GitHostCredentialProvider>,
 }
-
 impl ForgejoGitHost {
-    pub fn new(endpoint: impl Into<String>, token: Option<String>) -> Self {
+    pub fn new(
+        endpoint: impl Into<String>,
+        credentials: Box<dyn GitHostCredentialProvider>,
+    ) -> Self {
         Self {
             endpoint: endpoint.into(),
-            token,
+            credentials,
         }
     }
 
@@ -37,7 +40,9 @@ impl GitHostPort for ForgejoGitHost {
         number: u64,
     ) -> Result<GitPullRequest, GitHostError> {
         let url = self.pull_request_url(owner, repository, number);
-        let response = match self.token.as_deref() {
+        let repository = format!("{owner}/{repository}");
+        let token = self.credentials.token_for(&repository)?;
+        let response = match token.as_deref() {
             Some(token) => ureq::get(&url)
                 .set("Authorization", &format!("token {token}"))
                 .call(),

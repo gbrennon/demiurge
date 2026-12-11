@@ -1,40 +1,113 @@
 mod tests {
     use demiurge_application::{GitHostError, GitHostPort};
-    use demiurge_infrastructure_git_host::ForgejoGitHost;
+    use demiurge_infrastructure_git_host::{ForgejoGitHost, GitHostCredentialProvider};
+    use std::sync::{Arc, Mutex};
     use std::thread::{self, JoinHandle};
     use tiny_http::{Response, Server};
 
-    struct IntegrationFixture;
+    #[derive(Clone)]
+    struct IntegrationFixture {
+        calls: Arc<Mutex<Vec<String>>>,
+        result: Result<Option<String>, GitHostError>,
+    }
 
     impl IntegrationFixture {
-        fn response_server(body: &'static str) -> (String, JoinHandle<String>) {
+        fn credential_provider(result: Result<Option<String>, GitHostError>) -> Self {
+            Self {
+                calls: Arc::new(Mutex::new(Vec::new())),
+                result,
+            }
+        }
+
+        fn calls(&self) -> Vec<String> {
+            self.calls.lock().expect("calls lock").clone()
+        }
+
+        fn response_server(body: &'static str) -> (String, JoinHandle<(String, Option<String>)>) {
             let server = Server::http("127.0.0.1:0").expect("bind test server");
             let address = server.server_addr();
             let handle = thread::spawn(move || {
                 let request = server.recv().expect("accept test request");
                 let path = request.url().to_owned();
+                let authorization = request
+                    .headers()
+                    .iter()
+                    .find(|header| header.field.equiv("Authorization"))
+                    .map(|header| header.value.as_str().to_owned());
                 request
                     .respond(Response::from_string(body))
                     .expect("write test response");
-                path
+                (path, authorization)
             });
             (format!("http://{address}"), handle)
         }
     }
 
+    impl GitHostCredentialProvider for IntegrationFixture {
+        fn token_for(&self, repository: &str) -> Result<Option<String>, GitHostError> {
+            self.calls
+                .lock()
+                .expect("calls lock")
+                .push(repository.to_owned());
+            self.result.clone()
+        }
+    }
+
     #[test]
-    fn fetches_pull_request_from_forgejo_api() {
+    fn resolves_repository_token_and_sends_authorization_header() {
         let (endpoint, server) = IntegrationFixture::response_server(
             r#"{"number":7,"title":"Improve review","body":"Details","html_url":"https://codeberg.org/acme/demo/pulls/7","head":{"sha":"abc123"}}"#,
         );
-        let adapter = ForgejoGitHost::new(endpoint, None);
+        let provider = IntegrationFixture::credential_provider(Ok(Some("secret-token".to_owned())));
+        let provider_handle = provider.clone();
+        let adapter = ForgejoGitHost::new(endpoint, Box::new(provider));
+
+        adapter
+            .fetch_pull_request("acme", "demo", 7)
+            .expect("pull request should parse");
+        let (path, authorization) = server.join().expect("test server should finish");
+
+        assert_eq!(provider_handle.calls(), vec!["acme/demo"]);
+        assert_eq!(path, "/api/v1/repos/acme/demo/pulls/7");
+        assert_eq!(authorization.as_deref(), Some("token secret-token"));
+    }
+
+    #[test]
+    fn returns_provider_error_without_making_http_request() {
+        let provider = IntegrationFixture::credential_provider(Err(GitHostError::Provider(
+            "credential lookup failed".to_owned(),
+        )));
+        let provider_handle = provider.clone();
+        let adapter = ForgejoGitHost::new("http://127.0.0.1:9", Box::new(provider));
+
+        let error = adapter
+            .fetch_pull_request("acme", "demo", 7)
+            .expect_err("provider error should stop request");
+
+        assert_eq!(
+            error,
+            GitHostError::Provider("credential lookup failed".to_owned())
+        );
+        assert_eq!(provider_handle.calls(), vec!["acme/demo"]);
+    }
+
+    #[test]
+    fn fetches_pull_request_without_authorization_when_provider_has_no_token() {
+        let (endpoint, server) = IntegrationFixture::response_server(
+            r#"{"number":7,"title":"Improve review","body":"Details","html_url":"https://codeberg.org/acme/demo/pulls/7","head":{"sha":"abc123"}}"#,
+        );
+        let provider = IntegrationFixture::credential_provider(Ok(None));
+        let provider_handle = provider.clone();
+        let adapter = ForgejoGitHost::new(endpoint, Box::new(provider));
 
         let pull_request = adapter
             .fetch_pull_request("acme", "demo", 7)
             .expect("pull request should parse");
-        let path = server.join().expect("test server should finish");
-        assert_eq!(path, "/api/v1/repos/acme/demo/pulls/7");
+        let (path, authorization) = server.join().expect("test server should finish");
 
+        assert_eq!(provider_handle.calls(), vec!["acme/demo"]);
+        assert_eq!(path, "/api/v1/repos/acme/demo/pulls/7");
+        assert_eq!(authorization, None);
         assert_eq!(pull_request.number(), 7);
         assert_eq!(pull_request.title(), "Improve review");
         assert_eq!(pull_request.body(), Some("Details"));
@@ -46,12 +119,15 @@ mod tests {
         let (endpoint, server) = IntegrationFixture::response_server(
             r#"{"number":7,"title":"Improve review","html_url":"https://codeberg.org/acme/demo/pulls/7"}"#,
         );
-        let adapter = ForgejoGitHost::new(endpoint, None);
+        let adapter = ForgejoGitHost::new(
+            endpoint,
+            Box::new(IntegrationFixture::credential_provider(Ok(None))),
+        );
 
         let error = adapter
             .fetch_pull_request("acme", "demo", 7)
             .expect_err("missing head sha should fail");
-        let path = server.join().expect("test server should finish");
+        let (path, _) = server.join().expect("test server should finish");
         assert_eq!(path, "/api/v1/repos/acme/demo/pulls/7");
 
         assert_eq!(

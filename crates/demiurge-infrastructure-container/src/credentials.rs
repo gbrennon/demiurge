@@ -1,10 +1,11 @@
 use std::path::Path;
 
+use demiurge_application::GitHostError;
+use demiurge_infrastructure_git_host::GitHostCredentialProvider;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::errors::CredentialError;
 use crate::sqlite_cipher::SqliteCipher;
-
 const CREATE_CREDENTIALS_TABLE: &str = "\
     CREATE TABLE IF NOT EXISTS git_host_credentials (\
         provider TEXT NOT NULL,\
@@ -86,6 +87,13 @@ impl EncryptedCredentialStore {
     }
 }
 
+impl GitHostCredentialProvider for EncryptedCredentialStore {
+    fn token_for(&self, repository: &str) -> Result<Option<String>, GitHostError> {
+        self.get("forgejo", Some(repository))
+            .map_err(|error| GitHostError::Provider(error.to_string()))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use rusqlite::{Connection, params};
@@ -116,9 +124,7 @@ mod tests {
         token: &str,
     ) {
         let connection = Connection::open(database_path(directory)).expect("database opens");
-        let ciphertext = SqliteCipher::new(key)
-            .expect("valid key")
-            .encrypt(token);
+        let ciphertext = SqliteCipher::new(key).expect("valid key").encrypt(token);
         connection
             .execute(
                 "INSERT INTO git_host_credentials (provider, repository, ciphertext) VALUES (?1, ?2, ?3)",
@@ -169,7 +175,9 @@ mod tests {
         insert_credential(&directory, PROVIDER, Some(REPOSITORY), KEY, TOKEN);
 
         assert_eq!(
-            store.get(PROVIDER, Some(REPOSITORY)).expect("credential reads"),
+            store
+                .get(PROVIDER, Some(REPOSITORY))
+                .expect("credential reads"),
             Some(TOKEN.to_owned())
         );
     }
@@ -181,7 +189,9 @@ mod tests {
         insert_credential(&directory, PROVIDER, None, KEY, TOKEN);
 
         assert_eq!(
-            store.get(PROVIDER, Some(REPOSITORY)).expect("credential reads"),
+            store
+                .get(PROVIDER, Some(REPOSITORY))
+                .expect("credential reads"),
             Some(TOKEN.to_owned())
         );
     }
@@ -191,7 +201,12 @@ mod tests {
         let directory = TempDir::new().expect("temporary directory");
         let store = store_with_schema(&directory, KEY);
 
-        assert_eq!(store.get(PROVIDER, Some(REPOSITORY)).expect("credential reads"), None);
+        assert_eq!(
+            store
+                .get(PROVIDER, Some(REPOSITORY))
+                .expect("credential reads"),
+            None
+        );
     }
 
     #[test]
