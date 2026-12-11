@@ -201,9 +201,12 @@ mod tests {
 
     #[test]
     fn missing_mode_is_reported_before_loading_settings() {
-        let application =
-            Application::from_iter(["demiurge", "--config", "/definitely/missing/settings.toml"])
-                .expect("arguments should parse");
+        let application = Application::from_arguments([
+            "demiurge",
+            "--config",
+            "/definitely/missing/settings.toml",
+        ])
+        .expect("arguments should parse");
 
         let result = application.run();
 
