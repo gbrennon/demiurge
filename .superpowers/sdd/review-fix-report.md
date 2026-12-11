@@ -5,10 +5,18 @@ and verification evidence.
 
 ## Credential global scopes
 
-`EncryptedCredentialStore::find_global` now treats both `repository IS NULL` and
-`repository = ''` as provider-global credentials. The regression test
-`returns_empty_repository_credential_as_global_credential` reproduces the empty
-scope and verifies fallback for another repository.
+`EncryptedCredentialStore` now uses `repository IS NULL` as the canonical
+provider-global representation. Opening a store migrates legacy
+`repository = ''` rows to `NULL`; when both encodings exist for a provider, the
+canonical `NULL` row is retained and the legacy duplicate is removed before
+lookup. The global unique index covers both encodings during persistence, so a
+mixed global pair cannot be inserted after migration.
+
+`normalizes_mixed_global_encodings_before_lookup` seeds both legacy encodings,
+verifies deterministic selection of the canonical token, asserts one remaining
+`NULL` row, and proves a second empty-scope global insert is rejected. The
+existing `returns_empty_repository_credential_as_global_credential` regression
+proves an empty-scope credential remains readable through migration.
 
 A focused end-to-end test,
 `sends_stored_credential_as_forgejo_authorization_header`, seeds the encrypted
@@ -31,14 +39,16 @@ The opt-in llama.cpp integration instructions now use the canonical
 
 ## Verification
 
-TDD red tests were observed before implementation: the empty-scope credential
-test failed (0 passed, 1 failed), and the two mode-help tests failed (0 passed,
-2 failed). After implementation, focused tests passed:
+TDD red tests were observed before implementation:
+`normalizes_mixed_global_encodings_before_lookup` exited 101 because both
+global rows remained (`left: 2`, `right: 1`). After implementation, focused
+tests passed:
 
-- `cargo test -p demiurge-infrastructure-container --lib`: 15 passed.
+- `cargo test -p demiurge-infrastructure-container --lib`: 16 passed, 0
+  failed.
 - `cargo test -p demiurge-presentation-composition --test integration`: 17
   passed.
 - `cargo test -p demiurge-infrastructure-git-host --test integration`: 4
   passed.
-- `just ci`: exit 0; all test targets passed.
-- `just semgrep`: exit 0; 0 findings across 76 targets.
+- `just ci`: exit 0; all test targets passed and workflow checks completed.
+- `just semgrep`: exit 0; 0 findings across 76 targets with 23 rules.

@@ -17,7 +17,7 @@ const CREATE_CREDENTIALS_TABLE: &str = "\
 const CREATE_GLOBAL_CREDENTIAL_INDEX: &str = "\
     CREATE UNIQUE INDEX IF NOT EXISTS idx_git_host_credentials_provider_global_unique \
     ON git_host_credentials(provider) \
-    WHERE repository IS NULL\
+    WHERE repository IS NULL OR repository = ''\
 ";
 
 pub struct EncryptedCredentialStore {
@@ -32,11 +32,43 @@ impl EncryptedCredentialStore {
         connection
             .execute(CREATE_CREDENTIALS_TABLE, [])
             .map_err(CredentialError::Database)?;
-        connection
-            .execute(CREATE_GLOBAL_CREDENTIAL_INDEX, [])
-            .map_err(CredentialError::Database)?;
+        Self::normalize_global_scopes(&connection)?;
 
         Ok(Self { connection, cipher })
+    }
+
+    fn normalize_global_scopes(connection: &Connection) -> Result<(), CredentialError> {
+        let transaction = connection
+            .unchecked_transaction()
+            .map_err(CredentialError::Database)?;
+        transaction
+            .execute(
+                "DELETE FROM git_host_credentials \
+                 WHERE repository = '' \
+                   AND EXISTS (\
+                       SELECT 1 FROM git_host_credentials AS canonical \
+                       WHERE canonical.provider = git_host_credentials.provider \
+                         AND canonical.repository IS NULL\
+                   )",
+                [],
+            )
+            .map_err(CredentialError::Database)?;
+        transaction
+            .execute(
+                "UPDATE git_host_credentials SET repository = NULL WHERE repository = ''",
+                [],
+            )
+            .map_err(CredentialError::Database)?;
+        transaction
+            .execute(
+                "DROP INDEX IF EXISTS idx_git_host_credentials_provider_global_unique",
+                [],
+            )
+            .map_err(CredentialError::Database)?;
+        transaction
+            .execute(CREATE_GLOBAL_CREDENTIAL_INDEX, [])
+            .map_err(CredentialError::Database)?;
+        transaction.commit().map_err(CredentialError::Database)
     }
 
     pub fn get(
@@ -79,7 +111,7 @@ impl EncryptedCredentialStore {
         self.connection
             .query_row(
                 "SELECT ciphertext FROM git_host_credentials \
-                 WHERE provider = ?1 AND (repository IS NULL OR repository = '')",
+                 WHERE provider = ?1 AND repository IS NULL",
                 params![provider],
                 |row| row.get(0),
             )
@@ -104,7 +136,7 @@ mod tests {
     use tempfile::TempDir;
     use tiny_http::{Response, Server};
 
-    use super::EncryptedCredentialStore;
+    use super::{CREATE_CREDENTIALS_TABLE, EncryptedCredentialStore};
     use crate::sqlite_cipher::SqliteCipher;
 
     const KEY: &str = "store encryption key";
@@ -119,6 +151,12 @@ mod tests {
 
     fn store_with_schema(directory: &TempDir, key: &str) -> EncryptedCredentialStore {
         EncryptedCredentialStore::open(database_path(directory), key).expect("store opens")
+    }
+    fn create_legacy_database(directory: &TempDir) {
+        let connection = Connection::open(database_path(directory)).expect("database opens");
+        connection
+            .execute(CREATE_CREDENTIALS_TABLE, [])
+            .expect("legacy schema creates");
     }
 
     fn insert_credential(
@@ -240,8 +278,9 @@ mod tests {
     #[test]
     fn returns_empty_repository_credential_as_global_credential() {
         let directory = TempDir::new().expect("temporary directory");
-        let store = store_with_schema(&directory, KEY);
+        create_legacy_database(&directory);
         insert_credential(&directory, PROVIDER, Some(""), KEY, TOKEN);
+        let store = store_with_schema(&directory, KEY);
 
         assert_eq!(
             store
@@ -249,6 +288,47 @@ mod tests {
                 .expect("credential reads"),
             Some(TOKEN.to_owned())
         );
+    }
+
+    #[test]
+    fn normalizes_mixed_global_encodings_before_lookup() {
+        let directory = TempDir::new().expect("temporary directory");
+        create_legacy_database(&directory);
+        insert_credential(&directory, PROVIDER, Some(""), KEY, "legacy-empty-token");
+        insert_credential(&directory, PROVIDER, None, KEY, "canonical-null-token");
+        let store = store_with_schema(&directory, KEY);
+
+        assert_eq!(
+            store
+                .get(PROVIDER, Some(REPOSITORY))
+                .expect("credential reads"),
+            Some("canonical-null-token".to_owned())
+        );
+
+        let connection = Connection::open(database_path(&directory)).expect("database opens");
+        let (count, repository) = connection
+            .query_row(
+                "SELECT COUNT(*), MIN(repository) FROM git_host_credentials WHERE provider = ?1",
+                params![PROVIDER],
+                |row| Ok((row.get::<_, i64>(0)?, row.get::<_, Option<String>>(1)?)),
+            )
+            .expect("global credentials query");
+        assert_eq!(count, 1);
+        assert_eq!(repository, None);
+        let ciphertext = SqliteCipher::new(KEY)
+            .expect("valid key")
+            .encrypt("replacement-token");
+        let error = connection
+            .execute(
+                "INSERT INTO git_host_credentials (provider, repository, ciphertext) VALUES (?1, ?2, ?3)",
+                params![PROVIDER, Some(""), ciphertext],
+            )
+            .expect_err("mixed global encodings must be rejected");
+        assert!(matches!(
+            error,
+            rusqlite::Error::SqliteFailure(error, _)
+                if error.code == rusqlite::ErrorCode::ConstraintViolation
+        ));
     }
 
     #[test]
