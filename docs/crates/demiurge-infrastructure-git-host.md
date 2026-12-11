@@ -10,8 +10,8 @@ boundary can use when review execution needs pull-request metadata.
 
 ## Current status
 
-The adapter is implemented and the composition root constructs it with an
-injected credential provider. Credentials are stored in encrypted SQLite
+The adapter is implemented, and the container can provide it on demand with
+an injected credential provider. Credentials are stored in encrypted SQLite
 storage in the XDG configuration directory; the encryption key is supplied
 externally through `DEMIURGE_ENCRYPTION_KEY`. The provider resolves the
 credential at request time. The current review flow does
