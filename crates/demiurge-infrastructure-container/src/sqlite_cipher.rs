@@ -26,7 +26,8 @@ impl SqliteCipher {
     }
 
     pub fn decrypt(&self, ciphertext: &[u8]) -> Result<String, CredentialError> {
-        let token = std::str::from_utf8(ciphertext).map_err(|_| CredentialError::DecryptionFailed)?;
+        let token =
+            std::str::from_utf8(ciphertext).map_err(|_| CredentialError::DecryptionFailed)?;
         let plaintext = self
             .fernet
             .decrypt(token)
@@ -69,7 +70,9 @@ mod tests {
         let key = SqliteCipher::new(KEY).expect("valid key");
         let wrong_key = SqliteCipher::new("different key").expect("valid key");
         let ciphertext = key.encrypt(PLAINTEXT);
-        let error = wrong_key.decrypt(&ciphertext).expect_err("wrong key must fail");
+        let error = wrong_key
+            .decrypt(&ciphertext)
+            .expect_err("wrong key must fail");
 
         let message = error.to_string();
         assert!(!message.contains(KEY));
