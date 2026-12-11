@@ -80,6 +80,13 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn rejects_empty_separate_config_path() {
+        let result = ConfigArgs::extract(["demiurge", "--config", ""]);
+
+        assert!(matches!(result, Err(CompositionError::MissingConfigPath)));
+    }
     #[test]
     fn rejects_duplicate_config_options() {
         let result = ConfigArgs::extract([

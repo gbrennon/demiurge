@@ -22,7 +22,7 @@ impl ConfigArgs {
             if expecting_path.replace(false) {
                 if argument
                     .to_str()
-                    .is_some_and(|argument| argument.starts_with('-'))
+                    .is_some_and(|argument| argument.is_empty() || argument.starts_with('-'))
                 {
                     return Err(CompositionError::MissingConfigPath);
                 }
