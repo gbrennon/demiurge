@@ -1,34 +1,90 @@
-pub struct Container;
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
 
-#[cfg(test)]
-mod tests {
-    use std::fs;
+use demiurge_application::{GitHostError, GitHostPort, LlmPort, ReviewService};
+use demiurge_infrastructure_git_host::{ForgejoGitHost, GitHostCredentialProvider};
+use demiurge_infrastructure_llm::OpenAiCompatibleLlm;
 
-    use tempfile::TempDir;
+use crate::credentials::EncryptedCredentialStore;
+use crate::errors::ContainerError;
+use crate::settings::Settings;
 
-    use crate::settings::Settings;
+const ENCRYPTION_KEY_ENV: &str = "DEMIURGE_ENCRYPTION_KEY";
+const XDG_CONFIG_HOME_ENV: &str = "XDG_CONFIG_HOME";
+const HOME_ENV: &str = "HOME";
 
-    #[test]
-    fn sibling_module_can_load_settings() {
-        let directory = TempDir::new().expect("temporary directory");
-        let path = directory.path().join("settings.toml");
-        fs::write(
-            &path,
-            r#"
-[llm]
-endpoint = "http://localhost:8080"
-model = "default"
+pub struct Container {
+    settings: Settings,
+    credentials_path: PathBuf,
+    encryption_key: String,
+}
 
-[git_host]
-endpoint = "https://forgejo.example"
-"#,
-        )
-        .expect("settings write");
+impl Container {
+    pub fn from_settings_path(path: impl AsRef<Path>) -> Result<Self, ContainerError> {
+        let settings = Settings::load(path)?;
+        let encryption_key = env::var(ENCRYPTION_KEY_ENV)
+            .ok()
+            .filter(|key| !key.is_empty())
+            .ok_or(ContainerError::MissingEncryptionKey)?;
+        let credentials_path = credentials_path()?;
+        if let Some(parent) = credentials_path.parent() {
+            fs::create_dir_all(parent).map_err(ContainerError::CredentialDirectory)?;
+        }
+        EncryptedCredentialStore::open(&credentials_path, &encryption_key)
+            .map_err(ContainerError::Credential)?;
 
-        let settings = Settings::load(path).expect("settings load");
+        Ok(Self {
+            settings,
+            credentials_path,
+            encryption_key,
+        })
+    }
 
-        assert_eq!(settings.llm.endpoint, "http://localhost:8080");
-        assert_eq!(settings.llm.model, "default");
-        assert_eq!(settings.git_host.endpoint, "https://forgejo.example");
+    pub fn provide_llm(&self) -> Box<dyn LlmPort> {
+        Box::new(OpenAiCompatibleLlm::new(
+            self.settings.llm.endpoint.clone(),
+            self.settings.llm.model.clone(),
+        ))
+    }
+
+    pub fn provide_git_host(&self) -> Box<dyn GitHostPort> {
+        Box::new(ForgejoGitHost::new(
+            self.settings.git_host.endpoint.clone(),
+            Box::new(Credentials {
+                path: self.credentials_path.clone(),
+                key: self.encryption_key.clone(),
+            }),
+        ))
+    }
+
+    pub fn provide_review_service(&self) -> ReviewService {
+        ReviewService::new(self.provide_llm())
+    }
+}
+
+fn credentials_path() -> Result<PathBuf, ContainerError> {
+    let config_home = env::var_os(XDG_CONFIG_HOME_ENV)
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            env::var_os(HOME_ENV)
+                .filter(|path| !path.is_empty())
+                .map(|path| PathBuf::from(path).join(".config"))
+        })
+        .ok_or(ContainerError::HomeDirectoryUnavailable)?;
+    Ok(config_home.join("demiurge").join("credentials.sqlite3"))
+}
+
+struct Credentials {
+    path: PathBuf,
+    key: String,
+}
+
+impl GitHostCredentialProvider for Credentials {
+    fn token_for(&self, repository: &str) -> Result<Option<String>, GitHostError> {
+        let store = EncryptedCredentialStore::open(&self.path, &self.key)
+            .map_err(|error| GitHostError::Provider(error.to_string()))?;
+        store.token_for(repository)
     }
 }

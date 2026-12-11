@@ -16,4 +16,12 @@ pub enum ContainerError {
     Io(#[source] std::io::Error),
     #[error("settings TOML parsing failed")]
     Toml(#[source] toml::de::Error),
+    #[error("DEMIURGE_ENCRYPTION_KEY is missing or empty")]
+    MissingEncryptionKey,
+    #[error("credential database directory setup failed")]
+    CredentialDirectory(#[source] std::io::Error),
+    #[error("credential storage failed")]
+    Credential(#[source] CredentialError),
+    #[error("home directory is unavailable")]
+    HomeDirectoryUnavailable,
 }
