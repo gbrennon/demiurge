@@ -1,0 +1,211 @@
+use std::path::Path;
+
+use rusqlite::{Connection, OptionalExtension, params};
+
+use crate::errors::CredentialError;
+use crate::sqlite_cipher::SqliteCipher;
+
+const CREATE_CREDENTIALS_TABLE: &str = "\
+    CREATE TABLE IF NOT EXISTS git_host_credentials (\
+        provider TEXT NOT NULL,\
+        repository TEXT,\
+        ciphertext BLOB NOT NULL,\
+        PRIMARY KEY (provider, repository)\
+    )\
+";
+
+pub struct EncryptedCredentialStore {
+    connection: Connection,
+    cipher: SqliteCipher,
+}
+
+impl EncryptedCredentialStore {
+    pub fn open<P: AsRef<Path>>(path: P, key: &str) -> Result<Self, CredentialError> {
+        let cipher = SqliteCipher::new(key)?;
+        let connection = Connection::open(path).map_err(CredentialError::Database)?;
+        connection
+            .execute(CREATE_CREDENTIALS_TABLE, [])
+            .map_err(CredentialError::Database)?;
+
+        Ok(Self { connection, cipher })
+    }
+
+    pub fn get(
+        &self,
+        provider: &str,
+        repository: Option<&str>,
+    ) -> Result<Option<String>, CredentialError> {
+        let ciphertext = match repository {
+            Some(repository) => match self
+                .find_exact(provider, repository)
+                .map_err(CredentialError::Database)?
+            {
+                Some(ciphertext) => Some(ciphertext),
+                None => self
+                    .find_global(provider)
+                    .map_err(CredentialError::Database)?,
+            },
+            None => self
+                .find_global(provider)
+                .map_err(CredentialError::Database)?,
+        };
+
+        ciphertext
+            .map(|value| self.cipher.decrypt(&value))
+            .transpose()
+    }
+
+    fn find_exact(&self, provider: &str, repository: &str) -> rusqlite::Result<Option<Vec<u8>>> {
+        self.connection
+            .query_row(
+                "SELECT ciphertext FROM git_host_credentials \
+                 WHERE provider = ?1 AND repository = ?2",
+                params![provider, repository],
+                |row| row.get(0),
+            )
+            .optional()
+    }
+
+    fn find_global(&self, provider: &str) -> rusqlite::Result<Option<Vec<u8>>> {
+        self.connection
+            .query_row(
+                "SELECT ciphertext FROM git_host_credentials \
+                 WHERE provider = ?1 AND repository IS NULL",
+                params![provider],
+                |row| row.get(0),
+            )
+            .optional()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rusqlite::{Connection, params};
+    use tempfile::TempDir;
+
+    use super::EncryptedCredentialStore;
+    use crate::sqlite_cipher::SqliteCipher;
+
+    const KEY: &str = "store encryption key";
+    const WRONG_KEY: &str = "wrong encryption key";
+    const PROVIDER: &str = "forgejo";
+    const REPOSITORY: &str = "gbrennon/demiurge";
+    const TOKEN: &str = "credential-token";
+
+    fn database_path(directory: &TempDir) -> std::path::PathBuf {
+        directory.path().join("credentials.sqlite")
+    }
+
+    fn store_with_schema(directory: &TempDir, key: &str) -> EncryptedCredentialStore {
+        EncryptedCredentialStore::open(database_path(directory), key).expect("store opens")
+    }
+
+    fn insert_credential(
+        directory: &TempDir,
+        provider: &str,
+        repository: Option<&str>,
+        key: &str,
+        token: &str,
+    ) {
+        let connection = Connection::open(database_path(directory)).expect("database opens");
+        let ciphertext = SqliteCipher::new(key)
+            .expect("valid key")
+            .encrypt(token);
+        connection
+            .execute(
+                "INSERT INTO git_host_credentials (provider, repository, ciphertext) VALUES (?1, ?2, ?3)",
+                params![provider, repository, ciphertext],
+            )
+            .expect("credential inserts");
+    }
+
+    fn insert_corrupt_credential(directory: &TempDir) {
+        let connection = Connection::open(database_path(directory)).expect("database opens");
+        connection
+            .execute(
+                "INSERT INTO git_host_credentials (provider, repository, ciphertext) VALUES (?1, ?2, ?3)",
+                params![PROVIDER, REPOSITORY, b"corrupt-ciphertext"],
+            )
+            .expect("credential inserts");
+    }
+
+    #[test]
+    fn returns_repository_credential_before_provider_global_credential() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = store_with_schema(&directory, KEY);
+        insert_credential(&directory, PROVIDER, None, KEY, "global-token");
+        insert_credential(&directory, PROVIDER, Some(REPOSITORY), KEY, TOKEN);
+
+        assert_eq!(
+            store.get(PROVIDER, Some(REPOSITORY)).expect("credential reads"),
+            Some(TOKEN.to_owned())
+        );
+    }
+
+    #[test]
+    fn returns_global_credential_when_repository_credential_is_absent() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = store_with_schema(&directory, KEY);
+        insert_credential(&directory, PROVIDER, None, KEY, TOKEN);
+
+        assert_eq!(
+            store.get(PROVIDER, Some(REPOSITORY)).expect("credential reads"),
+            Some(TOKEN.to_owned())
+        );
+    }
+
+    #[test]
+    fn returns_none_when_no_credential_matches() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = store_with_schema(&directory, KEY);
+
+        assert_eq!(store.get(PROVIDER, Some(REPOSITORY)).expect("credential reads"), None);
+    }
+
+    #[test]
+    fn rejects_a_missing_key_without_revealing_it() {
+        let directory = TempDir::new().expect("temporary directory");
+        let error = match EncryptedCredentialStore::open(database_path(&directory), "") {
+            Ok(_) => panic!("missing key must fail"),
+            Err(error) => error,
+        };
+
+        let message = error.to_string();
+        assert!(!message.contains(TOKEN));
+        assert!(!message.contains(KEY));
+    }
+
+    #[test]
+    fn rejects_a_wrong_key_without_revealing_the_key_or_token() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = store_with_schema(&directory, KEY);
+        insert_credential(&directory, PROVIDER, Some(REPOSITORY), KEY, TOKEN);
+        let wrong_store = EncryptedCredentialStore::open(database_path(&directory), WRONG_KEY)
+            .expect("wrong key still forms a valid cipher");
+
+        let error = match wrong_store.get(PROVIDER, Some(REPOSITORY)) {
+            Ok(_) => panic!("wrong key must fail"),
+            Err(error) => error,
+        };
+        let message = error.to_string();
+        assert!(!message.contains(KEY));
+        assert!(!message.contains(WRONG_KEY));
+        assert!(!message.contains(TOKEN));
+        drop(store);
+    }
+
+    #[test]
+    fn rejects_corrupt_ciphertext_without_revealing_the_ciphertext() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = store_with_schema(&directory, KEY);
+        insert_corrupt_credential(&directory);
+
+        let error = match store.get(PROVIDER, Some(REPOSITORY)) {
+            Ok(_) => panic!("corrupt ciphertext must fail"),
+            Err(error) => error,
+        };
+        let message = error.to_string();
+        assert!(!message.contains("corrupt-ciphertext"));
+        assert!(!message.contains(KEY));
+    }
+}
