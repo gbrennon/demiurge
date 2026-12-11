@@ -1,0 +1,24 @@
+# `demiurge-infrastructure-git-host`
+
+[Back to the workspace architecture](../application-architecture.md)
+
+[Application crate](demiurge-application.md)
+
+`demiurge-infrastructure-git-host` provides a Forgejo pull-request adapter. It
+is responsible for the network-facing Git-host capability that the application
+boundary can use when review execution needs pull-request metadata.
+
+## Current status
+
+The adapter is implemented and the composition root constructs it from the
+configured Forgejo endpoint and optional token. The current review flow does
+not call it: the CLI, daemon, and TUI receive the repository, title, and diff
+as input, and `ReviewService` calls only the LLM boundary.
+
+Git-host fetching is therefore an intended application connection, not a
+current source of review input. Connecting fetched pull-request data to the
+review use case remains open.
+
+Support for other Git hosts is planned, including GitHub, Bitbucket, GitLab,
+and AWS CodeCommit. Each provider would need an adapter behind an application
+Git-host boundary.
