@@ -20,6 +20,12 @@ impl ConfigArgs {
 
         args.into_iter().map(Into::into).try_for_each(|argument| {
             if expecting_path.replace(false) {
+                if argument
+                    .to_str()
+                    .is_some_and(|argument| argument.starts_with('-'))
+                {
+                    return Err(CompositionError::MissingConfigPath);
+                }
                 config_path.set(Some(PathBuf::from(argument)));
                 return Ok(());
             }

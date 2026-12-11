@@ -1,7 +1,7 @@
 mod tests {
     use std::path::PathBuf;
 
-    use demiurge_presentation_composition::{Application, ConfigArgs};
+    use demiurge_presentation_composition::{Application, CompositionError, ConfigArgs};
 
     #[test]
     fn extracts_config_before_mode_and_removes_global_option() {
@@ -58,6 +58,17 @@ mod tests {
     }
 
     #[test]
+    fn rejects_option_like_config_paths() {
+        for option in ["--help", "--config"] {
+            let result = ConfigArgs::extract(["demiurge", "--config", option]);
+
+            assert!(
+                matches!(result, Err(CompositionError::MissingConfigPath)),
+                "{option} must not be consumed as a config path"
+            );
+        }
+    }
+    #[test]
     fn rejects_duplicate_config_options() {
         let result = ConfigArgs::extract([
             "demiurge",
@@ -92,5 +103,31 @@ mod tests {
             .expect("help arguments should parse")
             .run()
             .expect("help should not load the settings file");
+    }
+
+    #[test]
+    fn invalid_mode_is_reported_before_loading_settings() {
+        let application = Application::from_iter([
+            "demiurge",
+            "--config",
+            "/definitely/missing/settings.toml",
+            "invalid",
+        ])
+        .expect("arguments should parse");
+
+        let result = application.run();
+
+        assert!(matches!(result, Err(CompositionError::InvalidMode)));
+    }
+
+    #[test]
+    fn missing_mode_is_reported_before_loading_settings() {
+        let application =
+            Application::from_iter(["demiurge", "--config", "/definitely/missing/settings.toml"])
+                .expect("arguments should parse");
+
+        let result = application.run();
+
+        assert!(matches!(result, Err(CompositionError::InvalidMode)));
     }
 }

@@ -112,10 +112,15 @@ impl Application {
             return self.run_help();
         }
 
+        let mode = selected_mode(&self.args)?;
+        if !matches!(mode, "review" | "daemon" | "tui") {
+            return Err(CompositionError::InvalidMode);
+        }
+
         let container = Container::from_settings_path(self.config_path.as_ref().unwrap())?;
         let review_service = container.provide_review_service();
         let port: &dyn ReviewPort = &review_service;
-        match selected_mode(&self.args)? {
+        match mode {
             "review" => self.run_review(port),
             "daemon" => self.run_daemon(port),
             "tui" => self.run_tui(port),
