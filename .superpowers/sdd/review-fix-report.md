@@ -23,6 +23,27 @@ A focused end-to-end test,
 credential store, fetches a pull request through `ForgejoGitHost`, and asserts
 the server receives `Authorization: token credential-token`.
 
+## Legacy NULL-global duplicates
+
+Migration now deduplicates legacy provider-global rows with
+`repository IS NULL` before converting empty-scope rows and creating the
+unique index. It retains the lowest `rowid` for each provider, so the
+canonical row and token are deterministic while repository-scoped rows remain
+untouched.
+
+`normalizes_duplicate_null_global_credentials_before_index_creation` seeds two
+legacy NULL-global rows, verifies the first row remains readable after opening
+the store, and asserts one NULL-global row remains. The TDD red run failed with
+`UNIQUE constraint failed: git_host_credentials.provider`; the green run passed
+after the migration fix.
+
+## Forgejo credential documentation
+
+The Forgejo module, adapter, and constructor docs now describe injected
+credential-provider resolution at request time, encrypted XDG SQLite storage,
+the external `DEMIURGE_ENCRYPTION_KEY`, and the absence of plaintext secret
+configuration or persistence on the adapter. TUI clarification is unchanged.
+
 ## Mode-specific help
 
 The help shortcut now applies only when the selected mode is `review` (or the
@@ -41,14 +62,16 @@ The opt-in llama.cpp integration instructions now use the canonical
 
 TDD red tests were observed before implementation:
 `normalizes_mixed_global_encodings_before_lookup` exited 101 because both
-global rows remained (`left: 2`, `right: 1`). After implementation, focused
-tests passed:
+global rows remained (`left: 2`, `right: 1`), and
+`normalizes_duplicate_null_global_credentials_before_index_creation` exited
+101 with `UNIQUE constraint failed: git_host_credentials.provider`. After
+implementation, focused tests passed:
 
-- `cargo test -p demiurge-infrastructure-container --lib`: 16 passed, 0
+- `cargo test -p demiurge-infrastructure-container --lib`: 17 passed, 0
   failed.
 - `cargo test -p demiurge-presentation-composition --test integration`: 17
   passed.
 - `cargo test -p demiurge-infrastructure-git-host --test integration`: 4
   passed.
-- `just ci`: exit 0; all test targets passed and workflow checks completed.
-- `just semgrep`: exit 0; 0 findings across 76 targets with 23 rules.
+- `just ci`: exit 0; format, coverage, and workflow checks completed.
+- `just semgrep`: exit 0; 0 findings across 76 files with 23 rules.
