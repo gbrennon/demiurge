@@ -13,6 +13,11 @@ const CREATE_CREDENTIALS_TABLE: &str = "\
         PRIMARY KEY (provider, repository)\
     )\
 ";
+const CREATE_GLOBAL_CREDENTIAL_INDEX: &str = "\
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_git_host_credentials_provider_global_unique \
+    ON git_host_credentials(provider) \
+    WHERE repository IS NULL\
+";
 
 pub struct EncryptedCredentialStore {
     connection: Connection,
@@ -25,6 +30,9 @@ impl EncryptedCredentialStore {
         let connection = Connection::open(path).map_err(CredentialError::Database)?;
         connection
             .execute(CREATE_CREDENTIALS_TABLE, [])
+            .map_err(CredentialError::Database)?;
+        connection
+            .execute(CREATE_GLOBAL_CREDENTIAL_INDEX, [])
             .map_err(CredentialError::Database)?;
 
         Ok(Self { connection, cipher })
@@ -127,6 +135,30 @@ mod tests {
                 params![PROVIDER, REPOSITORY, b"corrupt-ciphertext"],
             )
             .expect("credential inserts");
+    }
+
+    #[test]
+    fn rejects_duplicate_provider_global_credentials() {
+        let directory = TempDir::new().expect("temporary directory");
+        let _store = store_with_schema(&directory, KEY);
+        insert_credential(&directory, PROVIDER, None, KEY, TOKEN);
+
+        let connection = Connection::open(database_path(&directory)).expect("database opens");
+        let ciphertext = SqliteCipher::new(KEY)
+            .expect("valid key")
+            .encrypt("second-token");
+        let error = connection
+            .execute(
+                "INSERT INTO git_host_credentials (provider, repository, ciphertext) VALUES (?1, ?2, ?3)",
+                params![PROVIDER, None::<&str>, ciphertext],
+            )
+            .expect_err("duplicate provider-global credentials must be rejected");
+
+        assert!(matches!(
+            error,
+            rusqlite::Error::SqliteFailure(error, _)
+                if error.code == rusqlite::ErrorCode::ConstraintViolation
+        ));
     }
 
     #[test]
