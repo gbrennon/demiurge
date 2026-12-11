@@ -1,8 +1,11 @@
 name: Test Demiurge
-description: Run workspace coverage and print a per-file report
+description: Run coverage, print a per-file report, and test its renderer
 runs:
   using: composite
   steps:
+    - name: Test coverage report rendering
+      shell: bash
+      run: ./tests/scripts/check_coverage_test.sh
     - name: Run coverage
       shell: bash
       run: ./scripts/check_coverage.sh
