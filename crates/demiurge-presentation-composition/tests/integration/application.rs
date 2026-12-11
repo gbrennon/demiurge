@@ -58,6 +58,18 @@ mod tests {
     }
 
     #[test]
+    fn rejects_attached_option_like_config_paths() {
+        for argument in ["--config=--help", "--config=--config"] {
+            let result = ConfigArgs::extract(["demiurge", argument]);
+
+            assert!(
+                matches!(result, Err(CompositionError::MissingConfigPath)),
+                "{argument} must not be consumed as a config path"
+            );
+        }
+    }
+
+    #[test]
     fn rejects_option_like_config_paths() {
         for option in ["--help", "--config"] {
             let result = ConfigArgs::extract(["demiurge", "--config", option]);

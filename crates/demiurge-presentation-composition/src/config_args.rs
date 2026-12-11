@@ -43,7 +43,7 @@ impl ConfigArgs {
                 if seen_config.replace(true) {
                     return Err(CompositionError::DuplicateConfig);
                 }
-                if value.is_empty() {
+                if value.is_empty() || value.starts_with('-') {
                     return Err(CompositionError::MissingConfigPath);
                 }
                 config_path.set(Some(PathBuf::from(value)));
