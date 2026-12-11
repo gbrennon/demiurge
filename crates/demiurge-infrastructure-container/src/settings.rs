@@ -6,28 +6,28 @@ use serde::Deserialize;
 use crate::errors::ContainerError;
 
 #[derive(Deserialize)]
-struct Settings {
-    llm: schema::LlmSettings,
-    git_host: schema::GitHostSettings,
+pub(crate) struct Settings {
+    pub(crate) llm: schema::LlmSettings,
+    pub(crate) git_host: schema::GitHostSettings,
 }
 
 mod schema {
     use serde::Deserialize;
 
     #[derive(Deserialize)]
-    pub(super) struct LlmSettings {
-        pub(super) endpoint: String,
-        pub(super) model: String,
+    pub(crate) struct LlmSettings {
+        pub(crate) endpoint: String,
+        pub(crate) model: String,
     }
 
     #[derive(Deserialize)]
-    pub(super) struct GitHostSettings {
-        pub(super) endpoint: String,
+    pub(crate) struct GitHostSettings {
+        pub(crate) endpoint: String,
     }
 }
 
 impl Settings {
-    fn load(path: impl AsRef<Path>) -> Result<Self, ContainerError> {
+    pub(crate) fn load(path: impl AsRef<Path>) -> Result<Self, ContainerError> {
         let contents = fs::read_to_string(path).map_err(ContainerError::Io)?;
         toml::from_str(&contents).map_err(ContainerError::Toml)
     }
