@@ -1,19 +1,254 @@
+use std::{
+    cell::RefCell,
+    env,
+    error::Error,
+    ffi::OsString,
+    io::{self, BufReader, Write},
+    path::PathBuf,
+    time::Duration,
+};
+
+use clap::Parser;
+use crossterm::{
+    event::{self, Event, KeyCode},
+    execute,
+    terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
+};
+use demiurge_application::ReviewPort;
+use demiurge_infrastructure_container::{Container, ContainerError};
+use demiurge_presentation_cli::{Cli, CliError};
+use demiurge_presentation_daemon::Daemon;
+use demiurge_presentation_tui::{TuiModel, TuiRenderer};
+use ratatui::{Terminal, backend::CrosstermBackend};
+
 use crate::config_args::ConfigArgs;
 
-pub type CompositionError = std::convert::Infallible;
+type TuiTerminal = RefCell<Terminal<CrosstermBackend<io::Stdout>>>;
+
+#[derive(Debug)]
+pub enum CompositionError {
+    MissingConfigPath,
+    DuplicateConfig,
+    InvalidMode,
+    Container(ContainerError),
+    Cli(CliError),
+    Io(io::Error),
+}
+
+impl std::fmt::Display for CompositionError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::MissingConfigPath => formatter.write_str("--config requires a path"),
+            Self::DuplicateConfig => formatter.write_str("--config may only be provided once"),
+            Self::InvalidMode => formatter.write_str("expected one of: review, daemon, tui"),
+            Self::Container(error) => error.fmt(formatter),
+            Self::Cli(error) => error.fmt(formatter),
+            Self::Io(error) => error.fmt(formatter),
+        }
+    }
+}
+
+impl Error for CompositionError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Container(error) => Some(error),
+            Self::Cli(error) => Some(error),
+            Self::Io(error) => Some(error),
+            _ => None,
+        }
+    }
+}
+
+impl From<ContainerError> for CompositionError {
+    fn from(error: ContainerError) -> Self {
+        Self::Container(error)
+    }
+}
+
+impl From<CliError> for CompositionError {
+    fn from(error: CliError) -> Self {
+        Self::Cli(error)
+    }
+}
+
+impl From<io::Error> for CompositionError {
+    fn from(error: io::Error) -> Self {
+        Self::Io(error)
+    }
+}
 
 pub struct Application {
-    _config_args: ConfigArgs,
+    config_path: Option<PathBuf>,
+    args: Vec<OsString>,
 }
 
 impl Application {
     pub fn from_args() -> Result<Application, CompositionError> {
+        Self::from_iter(env::args_os())
+    }
+
+    pub fn from_iter<I>(args: I) -> Result<Application, CompositionError>
+    where
+        I: IntoIterator,
+        I::Item: Into<OsString>,
+    {
+        let args: Vec<OsString> = args.into_iter().map(Into::into).collect();
+        if has_help(&args) {
+            return Ok(Self {
+                config_path: None,
+                args,
+            });
+        }
+
+        let (config_path, args) = ConfigArgs::extract(args)?;
         Ok(Self {
-            _config_args: ConfigArgs::default(),
+            config_path: Some(config_path),
+            args,
         })
     }
 
     pub fn run(self) -> Result<(), CompositionError> {
+        if self.config_path.is_none() {
+            return self.run_help();
+        }
+
+        let container = Container::from_settings_path(self.config_path.as_ref().unwrap())?;
+        let review_service = container.provide_review_service();
+        let port: &dyn ReviewPort = &review_service;
+        match selected_mode(&self.args)? {
+            "review" => self.run_review(port),
+            "daemon" => self.run_daemon(port),
+            "tui" => self.run_tui(port),
+            _ => Err(CompositionError::InvalidMode),
+        }
+    }
+
+    fn run_help(&self) -> Result<(), CompositionError> {
+        match Cli::try_parse_from(self.args.clone()) {
+            Ok(_) => Err(CompositionError::InvalidMode),
+            Err(error) if error.kind() == clap::error::ErrorKind::DisplayHelp => {
+                print!("{error}");
+                Ok(())
+            }
+            Err(error) => Err(CompositionError::from(CliError::arguments(error))),
+        }
+    }
+
+    fn run_review(&self, port: &dyn ReviewPort) -> Result<(), CompositionError> {
+        let output = Cli::run_review(self.args.clone(), port)?;
+        print!("{output}");
         Ok(())
+    }
+
+    fn run_daemon(&self, port: &dyn ReviewPort) -> Result<(), CompositionError> {
+        let input = BufReader::new(io::stdin().lock());
+        let output = RefCell::new(io::stdout().lock());
+        Daemon::new(port).run(input, |line| {
+            output.borrow_mut().write_all(line.as_bytes())?;
+            output.borrow_mut().flush()
+        })?;
+        Ok(())
+    }
+
+    fn run_tui(&self, port: &dyn ReviewPort) -> Result<(), CompositionError> {
+        let model = tui_model_from_environment()?;
+        let terminal = start_tui_terminal()?;
+        run_tui_session(&terminal, &model, port)?;
+        Ok(())
+    }
+}
+
+fn start_tui_terminal() -> io::Result<TuiTerminal> {
+    enter_tui_terminal()?;
+    Ok(RefCell::new(Terminal::new(CrosstermBackend::new(
+        io::stdout(),
+    ))?))
+}
+
+fn run_tui_session(
+    terminal: &TuiTerminal,
+    model: &TuiModel,
+    port: &dyn ReviewPort,
+) -> io::Result<()> {
+    let result = run_tui_loop(terminal, model, port);
+    restore_tui_terminal(terminal)?;
+    result
+}
+
+fn selected_mode(args: &[OsString]) -> Result<&str, CompositionError> {
+    args.get(1)
+        .and_then(|argument| argument.to_str())
+        .ok_or(CompositionError::InvalidMode)
+}
+
+fn has_help(args: &[OsString]) -> bool {
+    args.iter()
+        .any(|argument| argument == "--help" || argument == "-h")
+}
+
+fn enter_tui_terminal() -> io::Result<()> {
+    enable_raw_mode()?;
+    match execute!(io::stdout(), EnterAlternateScreen) {
+        Ok(()) => Ok(()),
+        Err(error) => {
+            let _ = disable_raw_mode();
+            Err(error)
+        }
+    }
+}
+
+fn restore_tui_terminal(terminal: &TuiTerminal) -> io::Result<()> {
+    let raw_mode = disable_raw_mode();
+    let cursor = terminal.borrow_mut().show_cursor();
+    let screen = execute!(io::stdout(), LeaveAlternateScreen);
+    raw_mode.and(cursor).and(screen)
+}
+
+fn tui_model_from_environment() -> io::Result<TuiModel> {
+    let pull_request = match env::var("DEMIURGE_PULL_REQUEST") {
+        Ok(number) => number.parse().map_err(|_| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "DEMIURGE_PULL_REQUEST must be an integer",
+            )
+        })?,
+        Err(_) => 0,
+    };
+    Ok(TuiModel::new(
+        env::var("DEMIURGE_REPOSITORY").unwrap_or_default(),
+        pull_request,
+        env::var("DEMIURGE_TITLE").unwrap_or_default(),
+        env::var("DEMIURGE_DIFF").unwrap_or_default(),
+    ))
+}
+
+fn run_tui_loop(terminal: &TuiTerminal, model: &TuiModel, port: &dyn ReviewPort) -> io::Result<()> {
+    loop {
+        TuiRenderer::draw(terminal, model)?;
+        if handle_tui_event(model, port)? {
+            break;
+        }
+    }
+    Ok(())
+}
+
+fn handle_tui_event(model: &TuiModel, port: &dyn ReviewPort) -> io::Result<bool> {
+    if !event::poll(Duration::from_millis(100))? {
+        return Ok(false);
+    }
+    match event::read()? {
+        Event::Key(key) => Ok(handle_key(model, port, key.code)),
+        _ => Ok(false),
+    }
+}
+
+fn handle_key(model: &TuiModel, port: &dyn ReviewPort, key: KeyCode) -> bool {
+    match key {
+        KeyCode::Enter => {
+            model.submit(port);
+            false
+        }
+        KeyCode::Esc => true,
+        _ => false,
     }
 }
