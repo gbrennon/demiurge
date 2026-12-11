@@ -90,3 +90,17 @@ Verification:
 - `just ci`: exit 0; format, tests, coverage (90.5%, threshold passed), lint,
   build, and workflow checks completed.
 - `just semgrep`: exit 0; 0 findings across 76 targets and 23 rules.
+
+## Construction-boundary wording correction
+
+Updated `docs/crates/demiurge-infrastructure-git-host.md` to say the
+container can provide the Forgejo adapter on demand with an injected
+credential provider. The encrypted XDG SQLite storage,
+`DEMIURGE_ENCRYPTION_KEY`, request-time credential resolution, and
+unconnected review-flow statements remain explicit.
+
+Exact gate results at the new HEAD:
+
+- `just ci`: exit 0; format, tests, coverage (90.5%, threshold passed), lint,
+  build, and workflow checks completed.
+- `just semgrep`: exit 0; 0 findings, 23 rules, 76 targets scanned.
