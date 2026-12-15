@@ -15,7 +15,6 @@ use crossterm::{
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
 use demiurge_application::ReviewPort;
-// nosemgrep: rust-related-presentation-no-infrastructure-dependency -- the composition root is the presentation boundary that constructs the injected DI container.
 use demiurge_infrastructure_container::{Container, ContainerError};
 use demiurge_presentation_cli::{Cli, CliError};
 use demiurge_presentation_daemon::Daemon;
