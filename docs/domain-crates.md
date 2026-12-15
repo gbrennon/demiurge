@@ -19,6 +19,7 @@ application boundary.
                       OUTER LAYERS
 
   +---------------------------------------------+
+  | demiurge-presentation-composition           |
   | demiurge-presentation-cli                   |
   | demiurge-presentation-daemon                |
   | demiurge-presentation-tui                   |
@@ -38,8 +39,8 @@ application boundary.
   | PullRequest and lifecycle rules  |
   +----------------------------------+
 
-  ForgejoGitHost is implemented infrastructure, but is not connected to the
-  current review execution path.
+  The infrastructure container provides `ForgejoGitHost`, but it is not
+  connected to the current review execution path.
 
                       DOMAIN CORE
 
@@ -61,9 +62,8 @@ still open: the application currently returns plain text rather than creating
 or updating a domain review aggregate.
 
 The domain points inward toward simpler domain concepts. Infrastructure and
-transport concerns stay outside the domain crates. `ForgejoGitHost` provides an
-implemented Git-host adapter, but the current composition root constructs it
-without connecting it to review execution.
+transport concerns stay outside the domain crates. The container provides the
+implemented Git-host adapter without connecting it to review execution.
 
 ## Crate responsibilities
 
@@ -74,12 +74,14 @@ without connecting it to review execution.
 | `demiurge-domain-entities` | Entities owned by an aggregate | No |
 | `demiurge-domain-aggregates` | Aggregate roots and invariant-preserving transitions | No |
 | `demiurge-application` | Use cases, DTOs, and inbound/outbound ports | No |
+| `demiurge-infrastructure-container` | Infrastructure provider composition | Process |
 | `demiurge-infrastructure-llm` | OpenAI-compatible LLM adapter | Network |
 | `demiurge-infrastructure-git-host` | Forgejo Git-host adapter | Network |
+| `demiurge-presentation-composition` | Runtime composition and mode dispatch | Process |
 | `demiurge-presentation-cli` | CLI parsing and review output | Terminal |
 | `demiurge-presentation-daemon` | Line-oriented daemon presentation | Standard I/O |
 | `demiurge-presentation-tui` | Ratatui model and rendering | Terminal |
-| root `demiurge` | Composition root and binary entrypoint | Process/terminal |
+| root `demiurge` | Thin binary entrypoint | Process |
 
 ## Current review boundary
 
