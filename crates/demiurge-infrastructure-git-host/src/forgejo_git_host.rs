@@ -1,18 +1,38 @@
+//! Forgejo pull-request access through an injected credential provider.
+//!
+//! The composition root supplies a provider backed by the encrypted XDG SQLite
+//! credential store. The store's encryption key comes from the external
+//! `DEMIURGE_ENCRYPTION_KEY` environment variable. Credentials are resolved at
+//! request time; this adapter does not accept or retain optional plaintext
+//! secret values in its construction configuration.
+
+use crate::GitHostCredentialProvider;
 use demiurge_application::{GitHostError, GitHostPort, GitPullRequest};
 use serde_json::Value;
 
 const PULL_REQUESTS_PATH: &str = "/api/v1/repos";
 
+/// Git-host adapter for fetching pull requests from a Forgejo-compatible API.
+///
+/// The injected [`GitHostCredentialProvider`] is queried for the fully
+/// qualified repository on each request. In the production composition, that
+/// provider opens the encrypted XDG SQLite store with the key supplied through
+/// `DEMIURGE_ENCRYPTION_KEY`; no plaintext secret is persisted or configured
+/// on this adapter.
 pub struct ForgejoGitHost {
     endpoint: String,
-    token: Option<String>,
+    credentials: Box<dyn GitHostCredentialProvider>,
 }
-
 impl ForgejoGitHost {
-    pub fn new(endpoint: impl Into<String>, token: Option<String>) -> Self {
+    /// Creates a Forgejo adapter with an endpoint and request-time credential
+    /// provider.
+    pub fn new(
+        endpoint: impl Into<String>,
+        credentials: Box<dyn GitHostCredentialProvider>,
+    ) -> Self {
         Self {
             endpoint: endpoint.into(),
-            token,
+            credentials,
         }
     }
 
@@ -37,7 +57,9 @@ impl GitHostPort for ForgejoGitHost {
         number: u64,
     ) -> Result<GitPullRequest, GitHostError> {
         let url = self.pull_request_url(owner, repository, number);
-        let response = match self.token.as_deref() {
+        let repository = format!("{owner}/{repository}");
+        let token = self.credentials.token_for(&repository)?;
+        let response = match token.as_deref() {
             Some(token) => ureq::get(&url)
                 .set("Authorization", &format!("token {token}"))
                 .call(),

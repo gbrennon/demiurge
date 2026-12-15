@@ -1,0 +1,17 @@
+[package]
+name = "demiurge-presentation-composition"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+crossterm = "0.28"
+demiurge-application = { path = "../demiurge-application" }
+demiurge-infrastructure-container = { path = "../demiurge-infrastructure-container" }
+demiurge-presentation-cli = { path = "../demiurge-presentation-cli" }
+demiurge-presentation-daemon = { path = "../demiurge-presentation-daemon" }
+demiurge-presentation-tui = { path = "../demiurge-presentation-tui" }
+ratatui = "0.29"
