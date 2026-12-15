@@ -5,37 +5,30 @@ use serde::Deserialize;
 
 use crate::errors::ContainerError;
 
+mod schema;
+
 #[derive(Deserialize)]
 pub(crate) struct Settings {
-    // nosemgrep: rust-related-struct-fields-must-not-be-public -- container wiring reads these deserialized settings internally.
-    pub(crate) llm: schema::LlmSettings,
-    // nosemgrep: rust-related-struct-fields-must-not-be-public -- container wiring reads these deserialized settings internally.
-    pub(crate) git_host: schema::GitHostSettings,
-}
-
-// nosemgrep: rust-related-no-inline-production-modules -- the private serde schema stays coupled to its settings loader.
-mod schema {
-    use serde::Deserialize;
-
-    #[derive(Deserialize)]
-    pub(crate) struct LlmSettings {
-        // nosemgrep: rust-related-struct-fields-must-not-be-public -- container wiring reads these deserialized settings internally.
-        pub(crate) endpoint: String,
-        // nosemgrep: rust-related-struct-fields-must-not-be-public -- container wiring reads these deserialized settings internally.
-        pub(crate) model: String,
-    }
-
-    #[derive(Deserialize)]
-    pub(crate) struct GitHostSettings {
-        // nosemgrep: rust-related-struct-fields-must-not-be-public -- container wiring reads this deserialized setting internally.
-        pub(crate) endpoint: String,
-    }
+    llm: schema::LlmSettings,
+    git_host: schema::GitHostSettings,
 }
 
 impl Settings {
     pub(crate) fn load(path: impl AsRef<Path>) -> Result<Self, ContainerError> {
         let contents = fs::read_to_string(path).map_err(ContainerError::Io)?;
         toml::from_str(&contents).map_err(ContainerError::Toml)
+    }
+
+    pub(crate) fn llm_endpoint(&self) -> &str {
+        self.llm.endpoint()
+    }
+
+    pub(crate) fn llm_model(&self) -> &str {
+        self.llm.model()
+    }
+
+    pub(crate) fn git_host_endpoint(&self) -> &str {
+        self.git_host.endpoint()
     }
 }
 #[cfg(test)]
@@ -69,9 +62,9 @@ endpoint = "https://codeberg.org"
 
         let settings = Settings::load(settings_path(&directory)).expect("settings load");
 
-        assert_eq!(settings.llm.endpoint, "http://127.0.0.1:8080");
-        assert_eq!(settings.llm.model, "default");
-        assert_eq!(settings.git_host.endpoint, "https://codeberg.org");
+        assert_eq!(settings.llm_endpoint(), "http://127.0.0.1:8080");
+        assert_eq!(settings.llm_model(), "default");
+        assert_eq!(settings.git_host_endpoint(), "https://codeberg.org");
     }
 
     #[test]
