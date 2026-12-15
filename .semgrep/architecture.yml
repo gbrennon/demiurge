@@ -62,7 +62,7 @@ rules:
   - id: rust-related-presentation-no-infrastructure-dependency
     languages:
       - rust
-    message: "Presentation crates may use application ports and the DI container, but must not import infrastructure adapters directly. Guidance: write an expressive test that demonstrates the intended design."
+    message: "Ordinary presentation crates may depend on application inbound-port traits and standard/UI libraries, but must not import any infrastructure crate. The composition exception belongs only in demiurge-presentation-composition and targets demiurge-infrastructure-container."
     severity: ERROR
     metadata:
       category: architecture
@@ -70,14 +70,118 @@ rules:
       confidence: HIGH
       scope: conventional-hexagonal
       policy: opt-in
-      rationale: Presentation assembles application ports through dependency injection instead of coupling to concrete infrastructure adapters.
+      rationale: Ordinary presentation members consume application inbound ports; infrastructure access is restricted to the composition presentation crate.
       references:
         - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
     paths:
       include:
         - "/crates/*presentation*/src/**"
+      exclude:
+        - "/crates/demiurge-presentation-composition/src/**"
     patterns:
-      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*infrastructure[A-Za-z0-9_]*\b'
+      - pattern-regex: '(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*demiurge_infrastructure_[A-Za-z0-9_]*\b'
+
+  - id: rust-related-presentation-composition-no-unapproved-infrastructure-dependency
+    languages:
+      - rust
+    message: "The composition presentation crate may import only demiurge-infrastructure-container; any other infrastructure import belongs outside the allowed composition boundary."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: HIGH
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Only the composition-root presentation member may access infrastructure, and only through the DI container.
+      references:
+        - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
+    paths:
+      include:
+        - "/crates/demiurge-presentation-composition/src/**"
+    patterns:
+      - pattern-regex: '(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*demiurge_infrastructure_[A-Za-z0-9_]*\b'
+      - pattern-not-regex: '(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*demiurge_infrastructure_container\b'
+
+  - id: rust-related-presentation-no-concrete-application-dependency
+    languages:
+      - rust
+    message: "Ordinary presentation crates may depend only on the application inbound-port surface, not concrete application services or outbound-port modules. The composition exception is crate-specific to demiurge-presentation-composition."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: HIGH
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Delivery mechanisms invoke inbound ports; application services and outbound ports remain behind the application boundary.
+      references:
+        - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
+    paths:
+      include:
+        - "/crates/*presentation*/src/**"
+      exclude:
+        - "/crates/demiurge-presentation-composition/src/**"
+    patterns:
+      - pattern-regex: '(?ms)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+(?:(?:crate|self|super)::)?demiurge_application(?:(?:::(?:services|ports::\s*outbound)\b)|(?:::[^;]*\b[A-Za-z0-9_]*Service[A-Za-z0-9_]*\b)|\s*;)'
+
+  - id: rust-related-presentation-composition-no-concrete-application-dependency
+    languages:
+      - rust
+    message: "The composition presentation crate may consume application inbound ports, but must not import concrete application services or outbound-port modules."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: HIGH
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Composition wires inbound-port implementations while application outbound ports remain implementation details of the application service.
+      references:
+        - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
+    paths:
+      include:
+        - "/crates/demiurge-presentation-composition/src/**"
+    patterns:
+      - pattern-regex: '(?ms)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+(?:(?:crate|self|super)::)?demiurge_application(?:(?:::(?:services|ports::\s*outbound)\b)|(?:::[^;]*\b[A-Za-z0-9_]*Service[A-Za-z0-9_]*\b)|\s*;)'
+
+  - id: generic-related-presentation-no-infrastructure-dependency
+    languages:
+      - generic
+    message: "Ordinary presentation manifests must not declare infrastructure dependencies. Only demiurge-presentation-composition may target demiurge-infrastructure-container."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust, toml]
+      confidence: HIGH
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Manifest dependencies must enforce the same presentation infrastructure boundary as Rust imports.
+    paths:
+      include:
+        - "/crates/*presentation*/Cargo.toml"
+      exclude:
+        - "/crates/demiurge-presentation-composition/Cargo.toml"
+    patterns:
+      - pattern-regex: '(?m)^\s*(?:(?:"?demiurge-infrastructure-[A-Za-z0-9_-]+"?\s*=)|(?:\[(?:[^\]\n]*\.)?"?demiurge-infrastructure-[A-Za-z0-9_-]+"?\s*\]))'
+
+  - id: generic-related-presentation-composition-no-unapproved-infrastructure-dependency
+    languages:
+      - generic
+    message: "The composition presentation manifest may declare only demiurge-infrastructure-container; other infrastructure dependencies are outside the allowed boundary."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust, toml]
+      confidence: HIGH
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: The composition crate is the sole presentation exception and is limited to the DI container dependency.
+    paths:
+      include:
+        - "/crates/demiurge-presentation-composition/Cargo.toml"
+    patterns:
+      - pattern-regex: '(?m)^\s*(?:(?:"?demiurge-infrastructure-[A-Za-z0-9_-]+"?\s*=)|(?:\[(?:[^\]\n]*\.)?"?demiurge-infrastructure-[A-Za-z0-9_-]+"?\s*\]))'
+      - pattern-not-regex: '(?m)^\s*(?:(?:"?demiurge-infrastructure-container"?\s*=)|(?:\[(?:[^\]\n]*\.)?"?demiurge-infrastructure-container"?\s*\]))'
 
   - id: rust-related-presentation-no-generic-assemble-method
     languages:
