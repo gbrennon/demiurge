@@ -45,6 +45,30 @@ infrastructure crates, four presentation crates, and the root binary.
 - [`demiurge-presentation-tui`](crates/demiurge-presentation-tui.md) provides
   the interactive terminal presentation.
 
+### Dependency direction
+
+The intended dependency matrix is:
+
+- Ordinary presentation members depend on application inbound-port traits.
+- `demiurge-presentation-composition` may depend on application inbound-port
+  traits and `demiurge-infrastructure-container`.
+- Implementations of application inbound ports may depend on application
+  outbound-port traits.
+- Infrastructure adapters implement those outbound-port traits.
+- No implementation imports a concrete adapter; implementations depend on ports,
+  not adapter implementations.
+
+The composition exception is specific to
+`demiurge-presentation-composition`; it is not a wildcard permission for every
+presentation crate. The Semgrep architecture rules enforce this matrix at both
+Rust source-import and `Cargo.toml` manifest-dependency boundaries.
+
+This checkout contains `demiurge-presentation-composition` and
+`demiurge-infrastructure-container`. The root binary delegates startup to the
+composition crate, which owns mode dispatch and receives infrastructure
+providers from the container. `ForgejoGitHost` remains available through the
+container but is not yet connected to review execution.
+
 ### Root binary
 
 - [`demiurge`](../README.md) delegates startup to the composition crate.
