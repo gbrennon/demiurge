@@ -43,14 +43,14 @@ impl Container {
 
     pub fn provide_llm(&self) -> Box<dyn LlmPort> {
         Box::new(OpenAiCompatibleLlm::new(
-            self.settings.llm.endpoint.clone(),
-            self.settings.llm.model.clone(),
+            self.settings.llm_endpoint().to_owned(),
+            self.settings.llm_model().to_owned(),
         ))
     }
 
     pub fn provide_git_host(&self) -> Box<dyn GitHostPort> {
         Box::new(ForgejoGitHost::new(
-            self.settings.git_host.endpoint.clone(),
+            self.settings.git_host_endpoint().to_owned(),
             Box::new(Credentials {
                 path: self.credentials_path.clone(),
                 key: self.encryption_key.clone(),
