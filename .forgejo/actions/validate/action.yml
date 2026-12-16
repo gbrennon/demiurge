@@ -9,6 +9,7 @@ runs:
     - name: Install and run Semgrep
       shell: bash
       run: |
-        python3 -m pip install --user semgrep
-        export PATH="$HOME/.local/bin:$PATH"
+        python3 -m venv "$RUNNER_TEMP/semgrep-venv"
+        "$RUNNER_TEMP/semgrep-venv/bin/python" -m pip install --upgrade pip semgrep
+        export PATH="$RUNNER_TEMP/semgrep-venv/bin:$PATH"
         ./scripts/check_semgrep.sh
