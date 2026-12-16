@@ -28,7 +28,7 @@ lint:
     ./scripts/check_lint.sh
 
 # Run all local CI checks.
-ci: fmt-check test-scripts test lint build lint-workflows
+ci: fmt-check semgrep test-scripts test lint build lint-workflows
 
 # Format the workspace, optionally forwarding cargo fmt arguments.
 fmt *args:
@@ -47,7 +47,7 @@ lint-workflows:
     ./scripts/check_workflows.sh
 # Run architecture and dependency rules with Semgrep.
 semgrep:
-    semgrep scan --config .semgrep --error .
+    ./scripts/check_semgrep.sh
 
 # Install the Rust components and coverage tool used by CI.
 tools:

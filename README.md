@@ -21,8 +21,9 @@ The workspace currently exposes three presentation modes:
 
 Multi-agent orchestration, structured findings, a persisted review lifecycle,
 issue conversion, and suggestion management are planned capabilities. They are
-not current runtime behavior: the application boundary currently returns plain
-text, and does not persist structured findings into the domain aggregate.
+not current runtime behavior: the inbound application boundary currently
+returns plain text, and does not persist structured findings into the domain
+aggregate.
 
 See the [workspace architecture map](docs/application-architecture.md) for the
 crate responsibilities, runtime path, and implemented versus open boundaries.
@@ -30,113 +31,89 @@ crate responsibilities, runtime path, and implemented versus open boundaries.
 ## Current runtime path
 
 Each mode uses the same application service. The presentation-composition crate
-owns mode dispatch and builds the infrastructure container. The container
-supplies `ReviewService` with the configured LLM adapter for the current path.
-The Forgejo Git-host adapter is implemented and available from the container,
-but it is not connected to this review path yet.
+owns mode dispatch and builds the infrastructure container. Each presentation
+adapter passes primitive command values to
+`ports_inbound::execute_review(&dyn ReviewPort, String, u64, String, String)`;
+the adapter constructs the inbound DTO, invokes the service, and returns the
+response text. The container supplies `services::ReviewService` with the
+configured LLM adapter.
+
+The `ports-outbound` crate owns domain-facing `LlmPort` and `GitHostPort`
+contracts. Their parameters and successful results use domain value objects,
+entities, or provider-neutral exchange values from the domain crates. Concrete
+outbound-port implementations live only in the infrastructure layer. The
+Forgejo Git-host adapter is implemented and available from the container, but
+it is not connected to this review path yet.
 
 ## Usage
 
-Run a single review with the required repository, pull-request number, title,
-and diff values:
+Install Rust through [rustup](https://rustup.rs/) and run the command-line
+presentation from the workspace root:
 
 ```text
-cargo run -- review \
-  --repository acme/demo \
-  --pull-request 7 \
-  --title "Improve review" \
-  --diff "@@ -1 +1 @@"
+cargo run -- review --help
 ```
 
-Run the line-oriented daemon with one tab-separated request per input line:
-
-```text
-printf 'acme/demo\t7\tImprove review\t@@ -1 +1 @@\n' | cargo run -- daemon
-```
-
-The daemon request fields are repository, pull-request number, title, and diff.
-Successful requests print the plain-text LLM response; malformed requests and
-application failures are printed as `error:` lines.
-
-Run the compatibility TUI with the request values supplied through environment
-variables:
-
-```text
-DEMIURGE_REPOSITORY=acme/demo \
-DEMIURGE_PULL_REQUEST=7 \
-DEMIURGE_TITLE="Improve review" \
-DEMIURGE_DIFF="@@ -1 +1 @@" \
-cargo run -- tui
-```
-
-Press Enter to submit the current request and Escape to leave the TUI. Settings
-management in the TUI is deferred.
+The `review` mode accepts the repository, pull-request number, title, and diff.
+The `daemon` mode accepts those same values as tab-separated input lines. The
+compatibility `tui` mode reads equivalent initial values from its environment.
 
 ## Configuration
 
-Normal execution loads a TOML settings file before building the application
-service. If no path is supplied, Demiurge reads
-`.config/demiurge/config.toml` relative to the current working directory.
-Pass an alternate file with the global `--config PATH` option, either before
-or after the mode:
+Normal execution reads `.config/demiurge/config.toml` unless `--config PATH`
+selects another settings file. The file contains `[llm]` (`endpoint` and
+`model`) and `[git_host]` (`endpoint`) sections. Encrypted Git-host credentials
+require `DEMIURGE_ENCRYPTION_KEY` in the environment. Credential values and
+keys are never committed to this repository.
 
-```text
-cargo run -- --config ./settings.toml review \
-  --repository acme/demo \
-  --pull-request 7 \
-  --title "Improve review" \
-  --diff "@@ -1 +1 @@"
-```
-
-The file contains the LLM and Git-host endpoints:
-
-```toml
-[llm]
-endpoint = "http://127.0.0.1:8080"
-model = "default"
-
-[git_host]
-endpoint = "https://codeberg.org"
-```
-
-Normal execution also requires `DEMIURGE_ENCRYPTION_KEY`, supplied externally
-through the environment. It protects the encrypted Git-host credential store;
-the key and credential values do not belong in the TOML file or in source
-control. The store is located below `XDG_CONFIG_HOME` when set, or
-`$HOME/.config/demiurge/credentials.sqlite3` otherwise.
-
-`review --help` is handled before settings loading, so it does not require a
-settings file, encryption key, or LLM server. The compatibility TUI still
-initializes its current request from `DEMIURGE_REPOSITORY`,
-`DEMIURGE_PULL_REQUEST`, `DEMIURGE_TITLE`, and `DEMIURGE_DIFF`; interactive
-settings management remains deferred.
-
-The LLM adapter sends requests to the provider's OpenAI-compatible chat
-completion endpoint. The Git-host settings do not affect the current review
-execution because Git-host fetching is not wired into `ReviewService`.
+`review --help` is handled before settings loading, so help does not require a
+configuration file, encryption key, or running LLM server.
 
 ## Domain workspace
 
 The domain model is organized as independently reviewable workspace crates:
 
-- `demiurge-domain-errors` defines domain failures.
-- `demiurge-domain-value-objects` defines validated domain values.
-- `demiurge-domain-entities` defines entities owned by aggregates.
-- `demiurge-domain-aggregates` defines aggregate roots and lifecycle behavior.
+- `crates/domain/errors` (`errors`) defines domain failures.
+- `crates/domain/value-objects` (`value-objects`) defines validated domain
+  values and provider-neutral LLM exchange values.
+- `crates/domain/entities` (`entities`) defines entities owned by aggregates,
+  including the Git-host pull-request result.
+- `crates/domain/aggregates` (`aggregates`) defines aggregate roots and
+  lifecycle behavior.
 
-Dependencies point inward from aggregates to entities, value objects, and errors.
-The domain crates contain business behavior only; persistence, transport, CLI,
-and agent integrations belong in outer layers. The current runtime has not yet
-mapped the plain-text review response into these structured domain objects.
+Dependencies point inward from aggregates to entities, value objects, and
+errors. The domain crates contain business behavior only; persistence,
+transport, CLI, and agent integrations belong in outer layers. The current
+runtime has not yet mapped the plain-text review response into these structured
+domain objects.
 
-See the [domain crates architecture map](docs/domain-crates.md) for the domain
-boundaries and the [detailed domain behavior](docs/demiurge-domain.md) for the
-implemented lifecycle model.
+## Application workspace
+
+The application boundary is split by responsibility:
+
+- `crates/application/dtos` (`dtos`) contains `ReviewRequest` and
+  `ReviewResponse`. No other production crate consumes this DTO crate.
+- `crates/application/ports-inbound` (`ports-inbound`) owns `ReviewPort`,
+  `ReviewApplicationError`, and the primitive-facing `execute_review` adapter.
+  It is the sole production consumer of `dtos`.
+- `crates/application/ports-outbound` (`ports-outbound`) owns the
+  domain-facing `LlmPort` and `GitHostPort` contracts and their port errors. It
+  does not depend on `dtos`.
+- `crates/application/services` (`services`) contains `ReviewService`, the
+  sole production implementation of `ReviewPort`.
+
+Presentation adapters pass primitives to `execute_review`; they do not import
+or construct DTOs. Infrastructure adapters implement outbound ports and remain
+outside the application layer.
+
+See the [domain crates architecture map](docs/domain-crates.md) for the
+layer boundaries and the [detailed domain behavior](docs/demiurge-domain.md)
+for the implemented lifecycle model.
 
 ## Planned capabilities
 
-The product language still describes a broader review system. These items remain
-planned until the runtime has the corresponding application and domain
+The product language still describes a broader review system. These items
+remain planned until the runtime has the corresponding application and domain
 boundaries:
 
 - Multi-agent review orchestration.
@@ -181,5 +158,6 @@ DEMIURGE_LLAMA_CPP_ENDPOINT=http://192.168.0.2:8080 \
 cargo test --workspace --all-targets
 ```
 
-Set `DEMIURGE_LLAMA_CPP_ENDPOINT` explicitly when the server is elsewhere. Without
-`DEMIURGE_LLAMA_CPP_E2E=1`, that test exits without contacting the server.
+Set `DEMIURGE_LLAMA_CPP_ENDPOINT` explicitly when the server is elsewhere.
+Without `DEMIURGE_LLAMA_CPP_E2E=1`, that test exits without contacting the
+server.

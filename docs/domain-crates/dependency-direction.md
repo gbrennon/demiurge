@@ -7,48 +7,63 @@ more stable concepts.
 
 ```text
 +----------------------------------+
-| demiurge-domain-aggregates       |
-| PullRequest                      |
+| crates/domain/aggregates         |
+| package `aggregates`             |
 +----------------+-----------------+
                  |
                  v
 +----------------------------------+
-| demiurge-domain-entities         |
-| Review, ReviewFinding            |
+| crates/domain/entities           |
+| package `entities`               |
 +----------------+-----------------+
                  |
                  v
 +----------------------------------+
-| demiurge-domain-value-objects    |
-| IDs, status, verdict, text       |
+| crates/domain/value-objects      |
+| package `value-objects`          |
 +----------------+-----------------+
                  |
                  v
 +----------------------------------+
-| demiurge-domain-errors           |
-| DomainError + error kinds        |
+| crates/domain/errors             |
+| package `errors`                 |
 +----------------------------------+
 ```
 
 The application boundary is outside this chain:
 
 ```text
-+--------------------------------------+       +----------------------------+
-| demiurge-presentation-cli            |------>|
-| demiurge-presentation-daemon         |       | demiurge-application       |
-| demiurge-presentation-tui            |       | use cases + ports + DTOs   |
-+--------------------------------------+       +-------------+--------------+
-                                                           |
-                                                           | depends on contracts,
-                                                           | not implementations
-                                                           v
-                                             +----------------------------+
-                                             | infrastructure adapters    |
-                                             | OpenAI-compatible LLM      |
-                                             | Forgejo Git host           |
-                                             +----------------------------+
++----------------------------------+       +------------------------------+
+| presentation/cli, daemon, tui   |------>| application/ports-inbound     |
+| primitive values only            |       | execute_review + ReviewPort  |
++----------------------------------+       +---------------+--------------+
+                                                            |
+                                                            v
+                                             +------------------------------+
+                                             | application/services         |
+                                             | ReviewService                |
+                                             +---------------+--------------+
+                                                            |
+                                                            | domain values
+                                                            v
+                                             +------------------------------+
+                                             | application/ports-outbound   |
+                                             | LlmPort + GitHostPort        |
+                                             +---------------+--------------+
+                                                            |
+                                                            | implemented by
+                                                            v
+                                             +------------------------------+
+                                             | infrastructure/container,   |
+                                             | llm, and git-host            |
+                                             +------------------------------+
 ```
 
+`application/dtos` contains the inbound request and response DTOs and is
+consumed only by `application/ports-inbound`. Presentation adapters never
+import DTOs. Outbound-port parameters and successful results use domain crate
+types; infrastructure owns the concrete implementations.
+
 The application layer must not import infrastructure implementations. The
-infrastructure layer implements outbound ports owned by the application or
-inner boundary.
+infrastructure layer implements outbound ports owned by the application
+boundary and uses domain types for their contracts.

@@ -1,0 +1,12 @@
+[package]
+name = "services"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+ports-inbound = { path = "../ports-inbound" }
+ports-outbound = { path = "../ports-outbound" }
+value-objects = { path = "../../domain/value-objects" }

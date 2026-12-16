@@ -20,7 +20,7 @@ whose aggregate ownership remains open.
 ## Value object
 
 An immutable, validated value defined by its contents, such as `ReviewId`,
-`FindingStatus`, or `NonEmptyText`.
+`FindingStatus`, `NonEmptyText`, `LlmRequest`, or `LlmResponse`.
 
 ## Domain error
 
@@ -30,20 +30,37 @@ value.
 ## Application service
 
 Coordinates a use case and calls ports; it does not implement infrastructure.
+`services::ReviewService` is the current application service.
 
-## Port
+## Inbound port
 
-A boundary contract owned by the inner/application side. `LlmPort` is an
-outbound example.
+An application contract for a use case invoked by presentation. `ReviewPort`
+is the current inbound port, and `ports-inbound::execute_review` is its
+primitive-facing adapter.
+
+## Outbound port
+
+A domain-facing application contract for an external capability. `LlmPort`
+and `GitHostPort` accept domain values and return domain success values wrapped
+in port-owned `Result` errors.
+
+## DTO
+
+An application-boundary data-transfer object. `ReviewRequest` and
+`ReviewResponse` live in `application/dtos` and are consumed only by
+`application/ports-inbound`. Presentation adapters pass primitives instead of
+constructing DTOs.
 
 ## Adapter
 
 An outer-layer implementation of a port, such as an LLM or Git integration.
+Concrete outbound-port adapters live in infrastructure.
 
 ## LLM exchange value
 
-Provider-neutral application data represented by primitive `LlmRequest` and
-`LlmResponse` DTOs. These are not domain entities.
+Provider-neutral domain exchange values represented by `LlmRequest` and
+`LlmResponse` in `domain/value-objects`. They are not domain entities and do
+not own review lifecycle state.
 
 ## Reviewer
 

@@ -6,3 +6,9 @@ runs:
     - name: Check formatting
       shell: bash
       run: ./scripts/check_format.sh
+    - name: Install and run Semgrep
+      shell: bash
+      run: |
+        python3 -m pip install --user semgrep
+        export PATH="$HOME/.local/bin:$PATH"
+        ./scripts/check_semgrep.sh
