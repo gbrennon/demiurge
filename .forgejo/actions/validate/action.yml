@@ -6,3 +6,10 @@ runs:
     - name: Check formatting
       shell: bash
       run: ./scripts/check_format.sh
+    - name: Install and run Semgrep
+      shell: bash
+      run: |
+        python3 -m venv "$RUNNER_TEMP/semgrep-venv"
+        "$RUNNER_TEMP/semgrep-venv/bin/python" -m pip install --upgrade pip semgrep
+        export PATH="$RUNNER_TEMP/semgrep-venv/bin:$PATH"
+        ./scripts/check_semgrep.sh

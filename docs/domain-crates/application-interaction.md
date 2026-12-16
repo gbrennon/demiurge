@@ -5,36 +5,51 @@
 [Workspace architecture](../application-architecture.md)
 
 The implemented application seam performs one synchronous LLM call and returns
-its plain-text response:
+its plain-text response. Presentation adapters pass primitive values to the
+inbound adapter; only `ports-inbound` constructs or consumes the request and
+response DTOs:
 
 ```text
- demiurge-presentation-cli / daemon / tui
+presentation/cli / daemon / tui
                 |
-                | ReviewRequest
+                | repository: String, number: u64,
+                | title: String, diff: String
                 v
-       +-------------------+
-       | ReviewPort        |  inbound application contract
-       +---------+---------+
-                 v
-       +-------------------+
-       | ReviewService     |  application coordination
-       +---------+---------+
-                 |
-                 | one LlmRequest
-                 v
-       +-------------------+
-       | LlmPort           |  outbound application contract
-       +---------+---------+
-                 |
-                 v
+       +---------------------------+
+       | ports-inbound              | primitive adapter
+       | execute_review             |
+       +-------------+-------------+
+                     |
+                     | ReviewRequest / ReviewResponse DTOs
+                     v
+       +---------------------------+
+       | ReviewPort                 | inbound contract
+       +-------------+-------------+
+                     v
+       +---------------------------+
+       | services::ReviewService    | application coordination
+       +-------------+-------------+
+                     |
+                     | domain LlmRequest
+                     v
+       +---------------------------+
+       | ports-outbound::LlmPort    | domain-facing contract
+       +-------------+-------------+
+                     v
        +-------------------------------+
-       | OpenAiCompatibleLlm           |  implemented adapter
+       | infrastructure::llm adapter   | implementation
        +-------------------------------+
-                 |
-                 | one LlmResponse
-                 v
-       ReviewService -> ReviewResponse text
+                     |
+                     | domain LlmResponse
+                     v
+       execute_review -> response text
 ```
+
+The `dtos` crate is consumed only by `ports-inbound`. `services` receives the
+inbound contract through `ReviewPort`, converts request data to domain
+`LlmRequest`, and returns the inbound `ReviewResponse`. Outbound ports do not
+mention DTOs, and concrete outbound implementations live only in
+infrastructure.
 
 ## Current result handling
 
@@ -48,8 +63,8 @@ LLM completion
    +-- absent content ------------------> rejected as invalid
 ```
 
-The LLM exchange types are application-boundary protocol values. They are not
-domain entities and do not own review lifecycle state.
+`LlmRequest` and `LlmResponse` are provider-neutral domain exchange values.
+They are not domain entities and do not own review lifecycle state.
 
 ## Open connections
 

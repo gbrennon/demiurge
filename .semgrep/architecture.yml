@@ -15,9 +15,9 @@ rules:
         - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
     paths:
       include:
-        - "/crates/*domain*/src/**"
+        - "/crates/domain/*/src/**"
     patterns:
-      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*(?:application|infrastructure|presentation)[A-Za-z0-9_]*\b'
+      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*(?:dtos|ports[_-]inbound|ports[_-]outbound|services|container|llm|git[_-]host|cli|daemon|tui|composition)\b'
 
   - id: rust-related-application-no-outward-dependencies
     languages:
@@ -35,9 +35,9 @@ rules:
         - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
     paths:
       include:
-        - "/crates/*application*/src/**"
+        - "/crates/application/*/src/**"
     patterns:
-      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*(?:infrastructure|presentation)[A-Za-z0-9_]*\b'
+      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*(?:container|llm|git[_-]host|cli|daemon|tui|composition)\b'
 
   - id: rust-related-infrastructure-no-presentation-dependency
     languages:
@@ -55,14 +55,14 @@ rules:
         - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
     paths:
       include:
-        - "/crates/*infrastructure*/src/**"
+        - "/crates/infrastructure/*/src/**"
     patterns:
-      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*presentation[A-Za-z0-9_]*\b'
+      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*(?:cli|daemon|tui|composition)\b'
 
   - id: rust-related-presentation-no-infrastructure-dependency
     languages:
       - rust
-    message: "Ordinary presentation crates may depend on application inbound-port traits and standard/UI libraries, but must not import any infrastructure crate. The composition exception belongs only in demiurge-presentation-composition and targets demiurge-infrastructure-container."
+    message: "Ordinary presentation crates may depend on application inbound-port traits and standard/UI libraries, but must not import infrastructure crates. The composition exception belongs only in presentation/composition and targets the container crate."
     severity: ERROR
     metadata:
       category: architecture
@@ -75,16 +75,16 @@ rules:
         - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
     paths:
       include:
-        - "/crates/*presentation*/src/**"
+        - "/crates/presentation/*/src/**"
       exclude:
-        - "/crates/demiurge-presentation-composition/src/**"
+        - "/crates/presentation/composition/src/**"
     patterns:
-      - pattern-regex: '(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*demiurge_infrastructure_[A-Za-z0-9_]*\b'
+      - pattern-regex: '(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+(?:(?:crate|self|super)::)?(?:container|llm|git_host)\b'
 
   - id: rust-related-presentation-composition-no-unapproved-infrastructure-dependency
     languages:
       - rust
-    message: "The composition presentation crate may import only demiurge-infrastructure-container; any other infrastructure import belongs outside the allowed composition boundary."
+    message: "The composition presentation crate may import only the container crate; any other infrastructure import belongs outside the allowed composition boundary."
     severity: ERROR
     metadata:
       category: architecture
@@ -97,15 +97,15 @@ rules:
         - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
     paths:
       include:
-        - "/crates/demiurge-presentation-composition/src/**"
+        - "/crates/presentation/composition/src/**"
     patterns:
-      - pattern-regex: '(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*demiurge_infrastructure_[A-Za-z0-9_]*\b'
-      - pattern-not-regex: '(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*demiurge_infrastructure_container\b'
+      - pattern-regex: '(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+(?:(?:crate|self|super)::)?(?:container|llm|git_host)\b'
+      - pattern-not-regex: '(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+(?:(?:crate|self|super)::)?container\b'
 
   - id: rust-related-presentation-no-concrete-application-dependency
     languages:
       - rust
-    message: "Ordinary presentation crates may depend only on the application inbound-port surface, not concrete application services or outbound-port modules. The composition exception is crate-specific to demiurge-presentation-composition."
+    message: "Ordinary presentation crates may depend only on the application inbound-port surface, not concrete application services or outbound-port modules. The composition exception is crate-specific to presentation/composition."
     severity: ERROR
     metadata:
       category: architecture
@@ -118,11 +118,11 @@ rules:
         - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
     paths:
       include:
-        - "/crates/*presentation*/src/**"
+        - "/crates/presentation/*/src/**"
       exclude:
-        - "/crates/demiurge-presentation-composition/src/**"
+        - "/crates/presentation/composition/src/**"
     patterns:
-      - pattern-regex: '(?ms)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+(?:(?:crate|self|super)::)?demiurge_application(?:(?:::(?:services|ports::\s*outbound)\b)|(?:::[^;]*\b[A-Za-z0-9_]*Service[A-Za-z0-9_]*\b)|\s*;)'
+      - pattern-regex: '(?ms)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+(?:(?:crate|self|super)::)?(?:services|ports_outbound)(?:(?:::|\\s*;)[^;]*)?'
 
   - id: rust-related-presentation-composition-no-concrete-application-dependency
     languages:
@@ -140,14 +140,14 @@ rules:
         - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
     paths:
       include:
-        - "/crates/demiurge-presentation-composition/src/**"
+        - "/crates/presentation/composition/src/**"
     patterns:
-      - pattern-regex: '(?ms)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+(?:(?:crate|self|super)::)?demiurge_application(?:(?:::(?:services|ports::\s*outbound)\b)|(?:::[^;]*\b[A-Za-z0-9_]*Service[A-Za-z0-9_]*\b)|\s*;)'
+      - pattern-regex: '(?ms)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+(?:(?:crate|self|super)::)?(?:services|ports_outbound)(?:(?:::|\\s*;)[^;]*)?'
 
   - id: generic-related-presentation-no-infrastructure-dependency
     languages:
       - generic
-    message: "Ordinary presentation manifests must not declare infrastructure dependencies. Only demiurge-presentation-composition may target demiurge-infrastructure-container."
+    message: "Ordinary presentation manifests must not declare infrastructure dependencies. Only presentation/composition may target the container crate."
     severity: ERROR
     metadata:
       category: architecture
@@ -158,16 +158,16 @@ rules:
       rationale: Manifest dependencies must enforce the same presentation infrastructure boundary as Rust imports.
     paths:
       include:
-        - "/crates/*presentation*/Cargo.toml"
+        - "/crates/presentation/*/Cargo.toml"
       exclude:
-        - "/crates/demiurge-presentation-composition/Cargo.toml"
+        - "/crates/presentation/composition/Cargo.toml"
     patterns:
-      - pattern-regex: '(?m)^\s*(?:(?:"?demiurge-infrastructure-[A-Za-z0-9_-]+"?\s*=)|(?:\[(?:[^\]\n]*\.)?"?demiurge-infrastructure-[A-Za-z0-9_-]+"?\s*\]))'
+      - pattern-regex: '(?m)^\s*(?:(?:"?(?:container|llm|git-host|git_host)"?\s*=)|(?:\[(?:[^\]\n]*\.)?"?(?:container|llm|git-host|git_host)"?\s*\]))'
 
   - id: generic-related-presentation-composition-no-unapproved-infrastructure-dependency
     languages:
       - generic
-    message: "The composition presentation manifest may declare only demiurge-infrastructure-container; other infrastructure dependencies are outside the allowed boundary."
+    message: "The composition presentation manifest may declare only the container crate; other infrastructure dependencies are outside the allowed boundary."
     severity: ERROR
     metadata:
       category: architecture
@@ -178,10 +178,10 @@ rules:
       rationale: The composition crate is the sole presentation exception and is limited to the DI container dependency.
     paths:
       include:
-        - "/crates/demiurge-presentation-composition/Cargo.toml"
+        - "/crates/presentation/composition/Cargo.toml"
     patterns:
-      - pattern-regex: '(?m)^\s*(?:(?:"?demiurge-infrastructure-[A-Za-z0-9_-]+"?\s*=)|(?:\[(?:[^\]\n]*\.)?"?demiurge-infrastructure-[A-Za-z0-9_-]+"?\s*\]))'
-      - pattern-not-regex: '(?m)^\s*(?:(?:"?demiurge-infrastructure-container"?\s*=)|(?:\[(?:[^\]\n]*\.)?"?demiurge-infrastructure-container"?\s*\]))'
+      - pattern-regex: '(?m)^\s*(?:(?:"?(?:container|llm|git-host|git_host)"?\s*=)|(?:\[(?:[^\]\n]*\.)?"?(?:container|llm|git-host|git_host)"?\s*\]))'
+      - pattern-not-regex: '(?m)^\s*(?:(?:"?container"?\s*=)|(?:\[(?:[^\]\n]*\.)?"?container"?\s*\]))'
 
   - id: rust-related-presentation-no-generic-assemble-method
     languages:
@@ -199,7 +199,7 @@ rules:
         - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
     paths:
       include:
-        - "/crates/*presentation*/src/**"
+        - "/crates/presentation/*/src/**"
     patterns:
       - pattern-regex: '(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+(?:assemble\s*\(|assemble_\s*\(|assemble[A-Z][A-Za-z0-9_]*\s*\()'
 
@@ -219,7 +219,7 @@ rules:
         - https://doc.rust-lang.org/reference/items/traits.html
     paths:
       include:
-        - "/crates/*application*/src/**/ports/inbound/**"
+        - "/crates/application/ports-inbound/src/**"
     patterns:
       - pattern-regex: '(?s)\b(?:pub(?:\([^)]*\))?\s+)?trait\s+\w*Port\w*\s*\{[^}]*\bfn\s+(?!execute\b)\w+\s*\('
   - id: rust-related-inbound-port-single-execute-method
@@ -238,7 +238,7 @@ rules:
         - https://doc.rust-lang.org/reference/items/traits.html
     paths:
       include:
-        - "/crates/*application*/src/**/ports/inbound/**"
+        - "/crates/application/ports-inbound/src/**"
     patterns:
       - pattern-regex: '(?s)\b(?:pub(?:\([^)]*\))?\s+)?trait\s+\w*Port\w*\s*\{[^{}]*\bfn\s+execute\s*\([^{};]*\)[^{};]*;[^{}]*\bfn\s+execute\s*\('
   - id: rust-related-inbound-port-no-default-method-bodies
@@ -257,7 +257,7 @@ rules:
         - https://doc.rust-lang.org/reference/items/traits.html
     paths:
       include:
-        - "/crates/*application*/src/**/ports/inbound/**"
+        - "/crates/application/ports-inbound/src/**"
     patterns:
       - pattern-regex: '(?s)\b(?:pub(?:\([^)]*\))?\s+)?trait\s+\w*Port\w*\s*\{(?:(?!\b(?:pub(?:\([^)]*\))?\s+)?(?:trait|impl)\b).)*?\bfn\s+execute\s*\([^;{]*\)\s*(?:->\s*[^;{]+)?\s*\{'
 
@@ -277,7 +277,7 @@ rules:
         - https://doc.rust-lang.org/reference/items/traits.html
     paths:
       include:
-        - "/crates/*application*/src/**/ports/inbound/**"
+        - "/crates/application/ports-inbound/src/**"
     patterns:
       - pattern-regex: '(?s)\b(?:pub(?:\([^)]*\))?\s+)?trait\s+\w*Port\w*\s*\{(?![^}]*\bfn\s+execute\s*\()[^}]*\}'
 
@@ -297,7 +297,7 @@ rules:
         - https://doc.rust-lang.org/std/result/enum.Result.html
     paths:
       include:
-        - "/crates/*application*/src/**/ports/inbound/**"
+        - "/crates/application/ports-inbound/src/**"
     patterns:
       - pattern-regex: '(?m)\bfn\s+execute\s*\((?!\s*&self\s*,\s*request:\s*(?:(?:[A-Za-z_]\w*::)*)[A-Za-z_]\w*Request\s*\)\s*->\s*Result\s*<\s*(?:(?:[A-Za-z_]\w*::)*)[A-Za-z_]\w*Response\b)[^;{]*(?:;|\{)'
 
@@ -317,10 +317,14 @@ rules:
         - https://doc.rust-lang.org/reference/items/structs.html
     paths:
       include:
-        - "/crates/*application*/src/**/dtos/**"
+        - "/crates/application/dtos/src/**"
     patterns:
-      - pattern-regex: '(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?[A-Za-z_]\w*\s*:\s*(?!(?:bool|char|u8|u16|u32|u64|u128|usize|i8|i16|i32|i64|i128|isize|f32|f64|String|str|&\s*str|Vec\s*<\s*(?:bool|char|u8|u16|u32|u64|u128|usize|i8|i16|i32|i64|i128|isize|f32|f64|String|&\s*str)\s*>|Option\s*<\s*(?:bool|char|u8|u16|u32|u64|u128|usize|i8|i16|i32|i64|i128|isize|f32|f64|String|&\s*str)\s*>))\b[A-Za-z_][A-Za-z0-9_:<> ,&]*'
-
+      - pattern-either:
+          - pattern-regex: >-
+              (?m)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?[A-Za-z_]\w*\s*:\s*
+              [^,\n]*\b(?!(?:bool|char|u(?:8|16|32|64|128|size)|i(?:8|16|32|64|128|size)|f(?:32|64)|String|str|Option|Vec)\b)[A-Za-z_]\w*\b
+          - pattern-regex: '(?m)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?struct\s+[A-Za-z_]\w*\s*\(\s*(?:pub(?:\([^)]*\))?\s+)?(?!(?:bool|char|u(?:8|16|32|64|128|size)|i(?:8|16|32|64|128|size)|f(?:32|64)|String|str|Option|Vec)\b)[A-Za-z_]\w*'
+          - pattern-regex: '(?m)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?struct\s+[A-Za-z_]\w*\s*\(\s*(?:[^,)]*,\s*)+(?:pub(?:\([^)]*\))?\s+)?(?!(?:bool|char|u(?:8|16|32|64|128|size)|i(?:8|16|32|64|128|size)|f(?:32|64)|String|str|Option|Vec)\b)[A-Za-z_]\w*'
   - id: rust-related-outbound-port-no-generic-method-names
     languages:
       - rust
@@ -337,7 +341,7 @@ rules:
         - https://doc.rust-lang.org/reference/items/traits.html
     paths:
       include:
-        - "/crates/*application*/src/**/ports/outbound/**"
+        - "/crates/application/ports-outbound/src/**"
     patterns:
       - pattern-regex: '(?m)^\s*(?:async\s+)?fn\s+(?:do|handle|process|perform|call|run|execute)\s*\('
   - id: rust-related-outbound-port-methods-require-substantive
@@ -356,7 +360,7 @@ rules:
         - https://doc.rust-lang.org/reference/items/traits.html
     paths:
       include:
-        - "/crates/*application*/src/**/ports/outbound/**"
+        - "/crates/application/ports-outbound/src/**"
     patterns:
       - pattern-regex: '(?m)^\s*(?:async\s+)?fn\s+(?:r#)?[a-z][a-z0-9_]*(?:<[^>\n]+>)?\s*\('
       - pattern-not-regex: '(?m)^\s*(?:async\s+)?fn\s+(?:r#)?(?:create|load|save|fetch|find|get|list|delete|update|publish|send|store|read|write|append|remove|resolve|check|validate|query|request|subscribe|open|close|build|select|insert|upsert|mark|record|stream|observe)_[a-z][a-z0-9]*(?:_[a-z0-9]+)*(?:<[^>\n]+>)?\s*\('
@@ -377,9 +381,12 @@ rules:
         - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
     paths:
       include:
-        - "/crates/**/src/**"
+        - "/crates/domain/*/src/**"
+        - "/crates/application/*/src/**"
+        - "/crates/infrastructure/*/src/**"
+        - "/crates/presentation/*/src/**"
       exclude:
-        - "/crates/*infrastructure*/src/**"
+        - "/crates/infrastructure/*/src/**"
     patterns:
       - pattern-either:
           - pattern: std::fs::write(...)
@@ -413,10 +420,10 @@ rules:
         - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
     paths:
       include:
-        - "/crates/*application*/src/**"
+        - "/crates/application/*/src/**"
       exclude:
-        - "/crates/*application*/src/**/ports/inbound/**"
-        - "/crates/*application*/src/**/ports/outbound/**"
+        - "/crates/application/ports-inbound/src/**"
+        - "/crates/application/ports-outbound/src/**"
     patterns:
       - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?|unsafe)\s+)*(?:trait|struct)\s+\w*(?:Port|Gateway|Repository|UseCase)\w*\b'
 
@@ -436,8 +443,8 @@ rules:
         - https://doc.rust-lang.org/reference/items/traits.html
     paths:
       include:
-        - "/crates/*application*/src/**/ports/inbound/**"
-        - "/crates/*application*/src/**/ports/outbound/**"
+        - "/crates/application/ports-inbound/src/**"
+        - "/crates/application/ports-outbound/src/**"
     patterns:
       - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?|unsafe)\s+)*struct\s+\w*(?:Port|Gateway|Repository|UseCase)\w*\b'
 
@@ -457,10 +464,333 @@ rules:
         - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
     paths:
       include:
-        - "/crates/*presentation*/src/**"
+        - "/crates/presentation/*/src/**"
     patterns:
       - pattern-either:
           - pattern: sqlx::query(...)
           - pattern: sqlx::query_as(...)
           - pattern: $DB.execute(...)
           - pattern: $POOL.acquire(...)
+  - id: rust-related-inbound-ports-implemented-only-in-application-services
+    languages:
+      - rust
+    message: "Inbound port traits may be implemented only by application services."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: HIGH
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Inbound adapters belong to the application services crate; tests may define fakes outside production source.
+      references:
+        - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
+    paths:
+      include:
+        - "/crates/domain/*/src/**"
+        - "/crates/application/*/src/**"
+        - "/crates/infrastructure/*/src/**"
+        - "/crates/presentation/*/src/**"
+      exclude:
+        - "/crates/application/services/src/**"
+        - "**/tests/**"
+    patterns:
+      - pattern-either:
+          - pattern-regex: '(?m)^[ \t]*impl(?:<[^{}\n]+>)?\s+(?!(?:LlmPort|GitHostPort)\b)(?:ports_inbound::)?[A-Za-z_]\w*Port\b\s+for\b'
+          - patterns:
+              - pattern: |
+                  impl $ALIAS for $TYPE { ... }
+              - pattern-inside: |
+                  use ports_inbound::$ORIGINAL as $ALIAS;
+                  ...
+              - metavariable-regex:
+                  metavariable: $ORIGINAL
+                  regex: '[A-Za-z_]\w*Port'
+          - patterns:
+              - pattern: |
+                  impl $ALIAS for $TYPE { ... }
+              - pattern-inside: |
+                  use ports_inbound::{$ORIGINAL as $ALIAS};
+                  ...
+              - metavariable-regex:
+                  metavariable: $ORIGINAL
+                  regex: '[A-Za-z_]\w*Port'
+          - patterns:
+              - pattern: |
+                  impl $ALIAS for $TYPE { ... }
+              - pattern-inside: |
+                  use ports_inbound::{$ORIGINAL as $ALIAS, $OTHER};
+                  ...
+              - metavariable-regex:
+                  metavariable: $ORIGINAL
+                  regex: '[A-Za-z_]\w*Port'
+          - patterns:
+              - pattern: |
+                  impl $ALIAS for $TYPE { ... }
+              - pattern-inside: |
+                  use ports_inbound::{$OTHER, $ORIGINAL as $ALIAS};
+                  ...
+              - metavariable-regex:
+                  metavariable: $ORIGINAL
+                  regex: '[A-Za-z_]\w*Port'
+          - patterns:
+              - pattern: |
+                  impl $ALIAS for $TYPE { ... }
+              - pattern-inside: |
+                  use ports_inbound::{$OTHER, $ORIGINAL as $ALIAS};
+                  ...
+              - metavariable-regex:
+                  metavariable: $ORIGINAL
+                  regex: '[A-Za-z_]\w*Port'
+      - pattern-not-regex: '(?m)^\s*#\[cfg\(test\)\]'
+
+  - id: rust-related-inbound-port-implementations-no-other-inbound-port-dependencies
+    languages:
+      - rust
+    message: "An application service may depend only on the inbound port trait it implements."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: HIGH
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Each service owns one inbound use-case contract and must not couple to another inbound port.
+      references:
+        - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
+    paths:
+      include:
+        - "/crates/application/services/src/**"
+      exclude:
+        - "**/tests/**"
+    patterns:
+      - pattern-either:
+          - pattern-regex: '(?m)^[ \t]*use\s+ports_inbound::\{[^}]*\b[A-Za-z_]\w*Port\b[^}]*,[^}]*\b[A-Za-z_]\w*Port\b[^}]*\};'
+          - pattern-regex: >-
+              (?ms)^[ \t]*use\s+ports_inbound::[A-Za-z_]\w*Port\b[^;]*;
+              (?:(?!^[ \t]*impl\b).)*?
+              ^[ \t]*use\s+ports_inbound::[A-Za-z_]\w*Port\b[^;]*;
+              (?:(?!^[ \t]*impl\b).)*?
+              ^[ \t]*impl(?:<[^{}\n]+>)?\s+[A-Za-z_]\w*Port\b\s+for\b
+          - pattern-regex: >-
+              (?ms)^[ \t]*impl(?:<[^{}\n]+>)?\s+[A-Za-z_]\w*Port\b\s+for\b[^{]*\{
+              (?:(?!^[ \t]*impl\b).)*?
+              ports_inbound::[A-Za-z_]\w*Port\b
+              (?:(?!^[ \t]*impl\b).)*?
+              ports_inbound::[A-Za-z_]\w*Port\b
+
+  - id: rust-related-dto-use-only-at-inbound-boundaries
+    languages:
+      - rust
+    message: "Application DTOs may be imported and used only by the application inbound-port crate."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: HIGH
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: DTOs define the inbound boundary and must not leak into services, outbound ports, adapters, or presentation.
+      references:
+        - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
+    paths:
+      include:
+        - "/crates/domain/*/src/**"
+        - "/crates/application/*/src/**"
+        - "/crates/infrastructure/*/src/**"
+        - "/crates/presentation/*/src/**"
+      exclude:
+        - "/crates/application/ports-inbound/src/**"
+        - "/crates/application/dtos/src/**"
+        - "**/tests/**"
+    patterns:
+      - pattern-either:
+          - pattern-regex: '(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+dtos(?:::[^;]+)?\b'
+          - pattern-regex: '\bdtos\s*::\s*(?:ReviewRequest|ReviewResponse)\b'
+
+  - id: rust-related-dto-reexports-no-outside-service-contract
+    languages:
+      - rust
+    message: "DTO re-exports through ports-inbound are only valid for the application service contract."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: HIGH
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Services consume inbound contract types through the port crate, while other layers must not reconstruct or transport DTOs through that re-export.
+      references:
+        - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
+    paths:
+      include:
+        - "/crates/application/*/src/**"
+        - "/crates/infrastructure/*/src/**"
+        - "/crates/presentation/*/src/**"
+      exclude:
+        - "/crates/application/ports-inbound/src/**"
+        - "/crates/application/dtos/src/**"
+        - "/crates/application/services/src/**"
+        - "**/tests/**"
+    patterns:
+      - pattern-either:
+          - pattern-regex: '\bports_inbound\s*::\s*(?:ReviewRequest|ReviewResponse)\b'
+          - pattern-regex: '\bports_inbound\s*::\s*\{[^}]*\b(?:ReviewRequest|ReviewResponse)\b'
+          - pattern-regex: '(?ms)^[ \t]*use\s+ports_inbound\s+as\s+[A-Za-z_]\w*\s*;.*?\b[A-Za-z_]\w*::(?:ReviewRequest|ReviewResponse)\b'
+
+  - id: rust-related-dto-dependency-only-at-inbound-boundary-manifests
+    languages:
+      - generic
+    message: "Only the application inbound-port crate may depend directly on the DTO crate."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust, cargo]
+      confidence: HIGH
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Cargo manifests must preserve the DTO ownership boundary.
+      references:
+        - https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html
+    paths:
+      include:
+        - "/Cargo.toml"
+        - "/crates/**/Cargo.toml"
+      exclude:
+        - "/crates/application/ports-inbound/Cargo.toml"
+        - "/crates/application/dtos/Cargo.toml"
+    patterns:
+      - pattern-either:
+          - pattern-regex: '(?m)^\s*dtos\s*='
+          - pattern-regex: '(?m)^\s*"dtos"\s*='
+          - pattern-regex: '(?m)^\s*\[\s*dependencies\.(?:"dtos"|dtos)\s*\]'
+          - pattern-regex: '(?ms)^\s*\[\s*dependencies\.[^\]]+\]\s*(?:\n(?!\s*\[).*)*\bpackage\s*=\s*"dtos"'
+          - pattern-regex: '(?m)^\s*[A-Za-z_][A-Za-z0-9_-]*\s*=\s*\{[^}]*\bpackage\s*=\s*"dtos"'
+          - pattern-regex: '(?m)^\s*"[^"]+"\s*=\s*\{[^}]*\bpackage\s*=\s*"dtos"'
+
+  - id: rust-related-outbound-port-parameters-use-domain-types
+    languages:
+      - rust
+    message: "Outbound port parameters must use domain types rather than primitives or application DTOs."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: HIGH
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Outbound ports expose domain-facing contracts and keep primitive parsing and DTO translation at application boundaries.
+      references:
+        - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
+    paths:
+      include:
+        - "/crates/application/ports-outbound/src/**"
+      exclude:
+        - "**/tests/**"
+    patterns:
+      - pattern-either:
+          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w*\s*(?:<[^>{}]*>)?\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?!&)(?!(?:(?:entities|value_objects|value-objects)::)?(?:Option|Vec|Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|GitPullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId)\b)[A-Za-z_]\w*'
+          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w*\s*(?:<[^>{}]*>)?\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*&\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|GitPullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId)\b)[A-Za-z_]\w*'
+          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w*\s*(?:<[^>{}]*>)?\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?:Option|Vec)\s*<\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|GitPullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId)\b)[A-Za-z_]\w*'
+          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w+\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?:Option|Vec)\s*<\s*(?:Option|Vec)\s*<\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|GitPullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId)\b)[A-Za-z_]\w*'
+          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w+\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?:Option|Vec)\s*<\s*[\[(]'
+          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w+\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*&\s*\['
+          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w+\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?!&)(?!(?:(?:entities|value_objects|value-objects)::)?(?:Option|Vec|Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|GitPullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId)\b)[\[(]'
+
+  - id: rust-related-outbound-port-results-use-domain-types
+    languages:
+      - rust
+    message: "Outbound port methods must return Result with a domain success type."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: HIGH
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Outbound port results must resolve to exported domain value-object or entity types.
+      references:
+        - https://doc.rust-lang.org/std/result/enum.Result.html
+    paths:
+      include:
+        - "/crates/application/ports-outbound/src/**"
+      exclude:
+        - "**/tests/**"
+    patterns:
+      - pattern-either:
+          - pattern-regex: '(?ms)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+\w+\s*(?:<[^>{}]*>)?\s*\([^)]*\)\s*->\s*(?!Result\s*<)[A-Za-z_][^;{]*(?:;|\{)'
+          - pattern-regex: '(?ms)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+\w+\s*(?:<[^>{}]*>)?\s*\([^)]*\)\s*->\s*Result\s*<\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|GitPullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId)\b)[^,>]+\s*,'
+
+  - id: rust-related-outbound-ports-implemented-only-in-infrastructure
+    languages:
+      - rust
+    message: "Outbound port traits may be implemented only by infrastructure adapters."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: HIGH
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Infrastructure owns concrete outbound adapters while inner layers depend only on the outbound contracts.
+      references:
+        - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
+    paths:
+      include:
+        - "/crates/domain/*/src/**"
+        - "/crates/application/*/src/**"
+        - "/crates/presentation/*/src/**"
+      exclude:
+        - "**/tests/**"
+    patterns:
+      - pattern-either:
+          - pattern-regex: >-
+              (?msx)^[ \t]*use\s+ports[_-]outbound(?:::[^;]+)?;
+              .*?\bimpl(?:<[^{}\n]+>)?\s+(?:[A-Za-z_]\w*::)*(?:LlmPort|GitHostPort|[A-Za-z_]\w*OutboundPort)\b\s+for\b
+          - patterns:
+              - pattern: |
+                  impl $ALIAS for $TYPE { ... }
+              - pattern-inside: |
+                  use ports_outbound::$ORIGINAL as $ALIAS;
+                  ...
+              - metavariable-regex:
+                  metavariable: $ORIGINAL
+                  regex: '(?:LlmPort|GitHostPort|[A-Za-z_]\w*OutboundPort)'
+          - patterns:
+              - pattern: |
+                  impl $ALIAS for $TYPE { ... }
+              - pattern-inside: |
+                  use ports_outbound::{$ORIGINAL as $ALIAS, $OTHER};
+                  ...
+              - metavariable-regex:
+                  metavariable: $ORIGINAL
+                  regex: '(?:LlmPort|GitHostPort|[A-Za-z_]\w*OutboundPort)'
+          - patterns:
+              - pattern: |
+                  impl $ALIAS for $TYPE { ... }
+              - pattern-inside: |
+                  use ports_outbound::{$OTHER, $ORIGINAL as $ALIAS};
+                  ...
+              - metavariable-regex:
+                  metavariable: $ORIGINAL
+                  regex: '(?:LlmPort|GitHostPort|[A-Za-z_]\w*OutboundPort)'
+          - patterns:
+              - pattern: |
+                  impl $ALIAS for $TYPE { ... }
+              - pattern-inside: |
+                  use ports_outbound::{$ORIGINAL as $ALIAS};
+                  ...
+              - metavariable-regex:
+                  metavariable: $ORIGINAL
+                  regex: '(?:LlmPort|GitHostPort|[A-Za-z_]\w*OutboundPort)'
+          - patterns:
+              - pattern: |
+                  impl $ALIAS for $TYPE { ... }
+              - pattern-inside: |
+                  use ports_outbound::{$FIRST, $ORIGINAL as $ALIAS, $LAST};
+                  ...
+              - metavariable-regex:
+                  metavariable: $ORIGINAL
+                  regex: '(?:LlmPort|GitHostPort|[A-Za-z_]\w*OutboundPort)'
+          - pattern-regex: '(?m)^[ \t]*impl\s+ports_outbound::(?:LlmPort|GitHostPort|[A-Za-z_]\w*OutboundPort)\b\s+for\b'
+      - pattern-not-regex: '(?m)^\s*#\[cfg\(test\)\]'

@@ -1,0 +1,237 @@
+mod tests {
+    #[cfg(unix)]
+    use std::fs;
+    use std::path::PathBuf;
+
+    #[cfg(unix)]
+    use std::ffi::OsString;
+
+    use composition::{Application, CompositionError, ConfigArgs};
+    #[cfg(unix)]
+    use std::os::unix::ffi::OsStringExt;
+
+    #[cfg(unix)]
+    #[test]
+    fn extracts_attached_non_utf8_config_path_from_temp_file() {
+        let mut filename = b"demiurge-config-".to_vec();
+        filename.extend(std::process::id().to_string().bytes());
+        filename.extend([0xff, b'.', b't', b'o', b'm', b'l']);
+
+        let mut path = std::env::temp_dir();
+        path.push(OsString::from_vec(filename));
+        fs::write(&path, b"config").expect("temporary config file should be created");
+
+        let mut attached_argument = OsString::from("--config=");
+        attached_argument.push(path.as_os_str());
+        let result = ConfigArgs::extract([
+            OsString::from("demiurge"),
+            attached_argument,
+            OsString::from("review"),
+        ]);
+        fs::remove_file(&path).expect("temporary config file should be removed");
+
+        let (config_path, forwarded) =
+            result.expect("attached non-UTF8 config path should be extracted");
+        assert_eq!(config_path, path);
+        assert_eq!(
+            forwarded,
+            [OsString::from("demiurge"), OsString::from("review")]
+        );
+    }
+
+    #[test]
+    fn extracts_config_before_mode_and_removes_global_option() {
+        let (path, forwarded) = ConfigArgs::extract([
+            "demiurge",
+            "--config",
+            "/tmp/settings.toml",
+            "review",
+            "--repository",
+            "acme/demo",
+        ])
+        .expect("config arguments should parse");
+
+        assert_eq!(path, PathBuf::from("/tmp/settings.toml"));
+        assert_eq!(
+            forwarded,
+            ["demiurge", "review", "--repository", "acme/demo"]
+        );
+    }
+
+    #[test]
+    fn extracts_config_after_mode_and_preserves_other_arguments() {
+        let (path, forwarded) = ConfigArgs::extract([
+            "demiurge",
+            "review",
+            "--repository",
+            "acme/demo",
+            "--config",
+            "/tmp/settings.toml",
+        ])
+        .expect("config arguments should parse");
+
+        assert_eq!(path, PathBuf::from("/tmp/settings.toml"));
+        assert_eq!(
+            forwarded,
+            ["demiurge", "review", "--repository", "acme/demo"]
+        );
+    }
+
+    #[test]
+    fn defaults_config_path_when_option_is_absent() {
+        let (path, forwarded) =
+            ConfigArgs::extract(["demiurge", "review"]).expect("default config path");
+
+        assert_eq!(path, PathBuf::from(".config/demiurge/config.toml"));
+        assert_eq!(forwarded, ["demiurge", "review"]);
+    }
+
+    #[test]
+    fn rejects_config_option_without_a_path() {
+        let result = ConfigArgs::extract(["demiurge", "--config"]);
+
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn rejects_attached_option_like_config_paths() {
+        for argument in ["--config=--help", "--config=--config"] {
+            let result = ConfigArgs::extract(["demiurge", argument]);
+
+            assert!(
+                matches!(result, Err(CompositionError::MissingConfigPath)),
+                "{argument} must not be consumed as a config path"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_option_like_config_paths() {
+        for option in ["--help", "--config"] {
+            let result = ConfigArgs::extract(["demiurge", "--config", option]);
+
+            assert!(
+                matches!(result, Err(CompositionError::MissingConfigPath)),
+                "{option} must not be consumed as a config path"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_empty_separate_config_path() {
+        let result = ConfigArgs::extract(["demiurge", "--config", ""]);
+
+        assert!(matches!(result, Err(CompositionError::MissingConfigPath)));
+    }
+    #[cfg(unix)]
+    #[test]
+    fn rejects_invalid_utf8_option_like_config_paths() {
+        let invalid_path = OsString::from_vec(vec![b'-', 0xff]);
+
+        let separate_result = ConfigArgs::extract([
+            OsString::from("demiurge"),
+            OsString::from("--config"),
+            invalid_path.clone(),
+        ]);
+        assert!(matches!(
+            separate_result,
+            Err(CompositionError::MissingConfigPath)
+        ));
+
+        let mut attached_argument = OsString::from("--config=");
+        attached_argument.push(invalid_path);
+        let attached_result = ConfigArgs::extract([OsString::from("demiurge"), attached_argument]);
+        assert!(matches!(
+            attached_result,
+            Err(CompositionError::MissingConfigPath)
+        ));
+    }
+
+    #[test]
+    fn rejects_duplicate_config_options() {
+        let result = ConfigArgs::extract([
+            "demiurge",
+            "--config",
+            "/tmp/first.toml",
+            "review",
+            "--config",
+            "/tmp/second.toml",
+        ]);
+
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn review_help_runs_without_loading_a_settings_file() {
+        Application::from_arguments(["demiurge", "review", "--help"])
+            .expect("help arguments should parse")
+            .run()
+            .expect("help should not require a settings file");
+    }
+    #[test]
+    fn review_help_ignores_config_before_mode() {
+        Application::from_arguments(["demiurge", "--config", "settings.toml", "review", "--help"])
+            .expect("help arguments should parse")
+            .run()
+            .expect("help should not load the settings file");
+    }
+
+    #[test]
+    fn review_help_ignores_config_after_mode() {
+        Application::from_arguments(["demiurge", "review", "--config", "settings.toml", "--help"])
+            .expect("help arguments should parse")
+            .run()
+            .expect("help should not load the settings file");
+    }
+
+    #[test]
+    fn daemon_help_is_not_parsed_as_review_help() {
+        let application = Application::from_arguments(["demiurge", "daemon", "--help"])
+            .expect("daemon help arguments should parse");
+
+        assert!(matches!(
+            application.run(),
+            Err(CompositionError::Container(_))
+        ));
+    }
+
+    #[test]
+    fn tui_help_is_not_parsed_as_review_help() {
+        let application = Application::from_arguments(["demiurge", "tui", "--help"])
+            .expect("TUI help arguments should parse");
+
+        assert!(matches!(
+            application.run(),
+            Err(CompositionError::Container(_))
+        ));
+    }
+
+    #[test]
+    fn invalid_mode_is_reported_before_loading_settings() {
+        let application = Application::from_arguments([
+            "demiurge",
+            "--config",
+            "/definitely/missing/settings.toml",
+            "invalid",
+        ])
+        .expect("arguments should parse");
+
+        let result = application.run();
+
+        assert!(matches!(result, Err(CompositionError::InvalidMode)));
+    }
+
+    #[test]
+    fn missing_mode_is_reported_before_loading_settings() {
+        let application = Application::from_arguments([
+            "demiurge",
+            "--config",
+            "/definitely/missing/settings.toml",
+        ])
+        .expect("arguments should parse");
+
+        let result = application.run();
+
+        assert!(matches!(result, Err(CompositionError::InvalidMode)));
+    }
+}
