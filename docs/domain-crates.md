@@ -18,43 +18,47 @@ application boundary.
 ```text
                       OUTER LAYERS
 
-  +---------------------------------------------+
-  | demiurge-presentation-composition           |
-  | demiurge-presentation-cli                   |
-  | demiurge-presentation-daemon                |
-  | demiurge-presentation-tui                   |
-  | implemented inbound presentation adapters   |
-  +----------------------+----------------------+
-                         |
-                         v
-  +----------------------+       +----------------------+
-  | demiurge-application |------>| OpenAiCompatibleLlm  |
-  | use case + ports     |       | implemented LLM      |
-  +----------+-----------+       | infrastructure       |
-             |                   +----------------------+
-             | structured mapping remains open
-             v
-  +----------------------------------+
-  | demiurge-domain-aggregates       |
-  | PullRequest and lifecycle rules  |
-  +----------------------------------+
-
-  The infrastructure container provides `ForgejoGitHost`, but it is not
-  connected to the current review execution path.
+  +------------------------------------------------------+
+  | presentation/composition, cli, daemon, tui            |
+  | primitive-facing adapters                            |
+  +----------------------------+-------------------------+
+                               |
+                               | execute_review(primitives)
+                               v
+  +----------------------------+-------------------------+
+  | application/ports-inbound                          |
+  | ReviewPort + execute_review + inbound DTO boundary  |
+  +----------------------------+-------------------------+
+                               |
+                               v
+  +----------------------------+-------------------------+
+  | application/services                               |
+  | ReviewService                                      |
+  +----------------------------+-------------------------+
+                               |
+                               | domain LlmRequest
+                               v
+  +----------------------------+-------------------------+
+  | application/ports-outbound                         |
+  | LlmPort + GitHostPort (domain-facing contracts)   |
+  +----------------------------+-------------------------+
+                               |
+                               | infrastructure implements ports
+                               v
+  +------------------------------------------------------+
+  | infrastructure/container, llm, git-host              |
+  +------------------------------------------------------+
 
                       DOMAIN CORE
 
-  demiurge-domain-aggregates
-              |
-              v
-  demiurge-domain-entities
-              |
-              v
-  demiurge-domain-value-objects
-              |
-              v
-  demiurge-domain-errors
+  aggregates ---> entities ---> value-objects ---> errors
 ```
+
+The `dtos` crate sits beside the application ports at
+`crates/application/dtos`. It contains `ReviewRequest` and `ReviewResponse`
+and is consumed only by `ports-inbound`; presentation adapters pass primitive
+values to `execute_review` instead of constructing DTOs. Outbound contracts
+use domain value objects/entities and are implemented only in infrastructure.
 
 The CLI, daemon, TUI, and OpenAI-compatible LLM adapter are implemented parts
 of the current runtime. The application-to-domain structured review mapping is
@@ -67,28 +71,34 @@ implemented Git-host adapter without connecting it to review execution.
 
 ## Crate responsibilities
 
-| Crate | Responsibility | Owns I/O? |
-| --- | --- | --- |
-| `demiurge-domain-errors` | Domain failure categories | No |
-| `demiurge-domain-value-objects` | Validated domain values and lifecycle values | No |
-| `demiurge-domain-entities` | Entities owned by an aggregate | No |
-| `demiurge-domain-aggregates` | Aggregate roots and invariant-preserving transitions | No |
-| `demiurge-application` | Use cases, DTOs, and inbound/outbound ports | No |
-| `demiurge-infrastructure-container` | Infrastructure provider composition | Process |
-| `demiurge-infrastructure-llm` | OpenAI-compatible LLM adapter | Network |
-| `demiurge-infrastructure-git-host` | Forgejo Git-host adapter | Network |
-| `demiurge-presentation-composition` | Runtime composition and mode dispatch | Process |
-| `demiurge-presentation-cli` | CLI parsing and review output | Terminal |
-| `demiurge-presentation-daemon` | Line-oriented daemon presentation | Standard I/O |
-| `demiurge-presentation-tui` | Ratatui model and rendering | Terminal |
-| root `demiurge` | Thin binary entrypoint | Process |
+| Layer and path | Package | Responsibility | Owns I/O? |
+| --- | --- | --- | --- |
+| `crates/domain/errors` | `errors` | Domain failure categories | No |
+| `crates/domain/value-objects` | `value-objects` | Validated domain and LLM exchange values | No |
+| `crates/domain/entities` | `entities` | Entities and Git-host pull-request result | No |
+| `crates/domain/aggregates` | `aggregates` | Aggregate roots and invariant-preserving transitions | No |
+| `crates/application/dtos` | `dtos` | Inbound request/response DTOs | No |
+| `crates/application/ports-inbound` | `ports-inbound` | Inbound port, errors, and `execute_review` | No |
+| `crates/application/ports-outbound` | `ports-outbound` | Domain-facing outbound contracts and errors | No |
+| `crates/application/services` | `services` | `ReviewService`, the inbound-port implementation | No |
+| `crates/infrastructure/container` | `container` | Infrastructure provider composition | Process |
+| `crates/infrastructure/llm` | `llm` | OpenAI-compatible LLM adapter | Network |
+| `crates/infrastructure/git-host` | `git-host` | Forgejo Git-host adapter | Network |
+| `crates/presentation/composition` | `composition` | Runtime composition and mode dispatch | Process |
+| `crates/presentation/cli` | `cli` | CLI parsing and review output | Terminal |
+| `crates/presentation/daemon` | `daemon` | Line-oriented daemon presentation | Standard I/O |
+| `crates/presentation/tui` | `tui` | Ratatui model and rendering | Terminal |
+| root | `demiurge` | Thin binary entrypoint | Process |
 
 ## Current review boundary
 
-The application LLM seam currently models primitive `LlmRequest` and
-`LlmResponse` DTOs. It performs one request and returns a plain-text
-`ReviewResponse`. It does not yet persist a completed review into the
-`PullRequest` aggregate, and structured review parsing is not implemented.
-These are shown as open boundaries in the
+The `services` application service converts the inbound `ReviewRequest` into a
+domain `LlmRequest`, calls `ports-outbound::LlmPort`, validates the domain
+`LlmResponse`, and returns an inbound `ReviewResponse`. The adapter
+`ports_inbound::execute_review` extracts the response text for presentation.
+
+The flow performs one request and returns plain text. It does not yet persist a
+completed review into the `PullRequest` aggregate, and structured review
+parsing is not implemented. These are shown as open boundaries in the
 [application interaction diagram](domain-crates/application-interaction.md),
 not as completed behavior.

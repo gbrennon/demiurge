@@ -1,0 +1,11 @@
+[package]
+name = "daemon"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+ports-inbound = { path = "../../application/ports-inbound" }
+

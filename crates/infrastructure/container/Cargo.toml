@@ -1,0 +1,25 @@
+[package]
+name = "container"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+base64 = "0.22"
+git-host = { path = "../git-host" }
+llm = { path = "../llm" }
+ports-outbound = { path = "../../application/ports-outbound" }
+services = { path = "../../application/services" }
+fernet = "0.2"
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.10"
+thiserror = "2"
+toml = "0.8"
+
+[dev-dependencies]
+tiny_http = "0.12"
+tempfile = "3"
+value-objects = { path = "../../domain/value-objects" }

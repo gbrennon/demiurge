@@ -1,0 +1,11 @@
+[package]
+name = "ports-inbound"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+dtos = { path = "../dtos" }
+ports-outbound = { path = "../ports-outbound" }

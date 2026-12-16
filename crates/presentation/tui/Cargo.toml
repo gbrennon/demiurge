@@ -1,0 +1,13 @@
+[package]
+name = "tui"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+crossterm = "0.28"
+ports-inbound = { path = "../../application/ports-inbound" }
+ratatui = "0.29"
+

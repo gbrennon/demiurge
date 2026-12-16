@@ -1,0 +1,15 @@
+[package]
+name = "services"
+
+[dependencies]
+# ruleid: rust-related-dto-dependency-only-at-inbound-boundary-manifests
+review_dtos = { package = "dtos", path = "../dtos" }
+# ruleid: rust-related-dto-dependency-only-at-inbound-boundary-manifests
+"dtos" = { path = "../dtos" }
+# ruleid: rust-related-dto-dependency-only-at-inbound-boundary-manifests
+"review-dtos" = { package = "dtos", path = "../dtos" }
+
+# ruleid: rust-related-dto-dependency-only-at-inbound-boundary-manifests
+[dependencies.table_dtos]
+package = "dtos"
+path = "../dtos"

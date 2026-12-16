@@ -5,24 +5,27 @@ edition = "2024"
 
 [workspace]
 members = [
-    "crates/demiurge-domain-errors",
-    "crates/demiurge-domain-value-objects",
-    "crates/demiurge-domain-entities",
-    "crates/demiurge-domain-aggregates",
-    "crates/demiurge-application",
-    "crates/demiurge-infrastructure-container",
-    "crates/demiurge-infrastructure-llm",
-    "crates/demiurge-infrastructure-git-host",
-    "crates/demiurge-presentation-cli",
-    "crates/demiurge-presentation-daemon",
-    "crates/demiurge-presentation-tui",
-    "crates/demiurge-presentation-composition",
+    "crates/domain/errors",
+    "crates/domain/value-objects",
+    "crates/domain/entities",
+    "crates/domain/aggregates",
+    "crates/application/dtos",
+    "crates/application/ports-inbound",
+    "crates/application/ports-outbound",
+    "crates/application/services",
+    "crates/infrastructure/container",
+    "crates/infrastructure/llm",
+    "crates/infrastructure/git-host",
+    "crates/presentation/cli",
+    "crates/presentation/daemon",
+    "crates/presentation/tui",
+    "crates/presentation/composition",
 ]
 resolver = "3"
 
 
 [dependencies]
-demiurge-presentation-composition = { path = "crates/demiurge-presentation-composition" }
+composition = { path = "crates/presentation/composition" }
 
 
 [dev-dependencies]

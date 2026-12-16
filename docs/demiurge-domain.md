@@ -9,13 +9,15 @@ The domain layer contains business concepts and behavior only. It must not
 depend on the CLI, databases, filesystems, Git hosting, agent runtimes,
 operating-system APIs, or serialization frameworks.
 
-The domain is split into focused workspace crates:
+The domain is split into focused workspace crates under `crates/domain`:
 
-- `demiurge-domain-errors` contains the `DomainError` enum and its public
-  unit-struct error-kind payloads.
-- `demiurge-domain-value-objects` contains validated domain values.
-- `demiurge-domain-entities` contains entities owned by aggregates.
-- `demiurge-domain-aggregates` contains aggregate roots and lifecycle rules.
+- `errors` contains the `DomainError` enum and its public unit-struct
+  error-kind payloads.
+- `value-objects` contains validated domain values and provider-neutral LLM
+  exchange values.
+- `entities` contains entities owned by aggregates and the Git-host
+  `GitPullRequest` result entity.
+- `aggregates` contains aggregate roots and lifecycle rules.
 
 Each crate exposes its public types from `src/lib.rs`. Individual source files
 own one domain type or one closely related value-object type.
@@ -23,16 +25,16 @@ own one domain type or one closely related value-object type.
 ## Dependency direction
 
 ```text
- demiurge-domain-aggregates
+ crates/domain/aggregates  (package `aggregates`)
           |
           v
- demiurge-domain-entities
+ crates/domain/entities    (package `entities`)
           |
           v
- demiurge-domain-value-objects
+ crates/domain/value-objects (package `value-objects`)
           |
           v
- demiurge-domain-errors
+ crates/domain/errors      (package `errors`)
 ```
 
 Each domain failure is represented by one `DomainError` enum variant carrying
@@ -62,6 +64,8 @@ The model uses value objects instead of raw strings and unvalidated primitives:
   lifecycle.
 - `AgentId`, `AgentRole`, `AgentCapability`, and `AgentStatus` support the
   implemented `Agent` entity model.
+- `LlmRequest` and `LlmResponse` represent provider-neutral completion
+  exchange values at the domain-facing outbound boundary.
 
 The agent value objects and `Agent` entity exist in the domain crates, but they
 are not integrated into the current review runtime or owned by the
@@ -76,8 +80,8 @@ and a regressed finding may be resolved again. Regression is rejected from an
 open or already regressed finding.
 
 `ReviewVerdict` starts as `Pending`. It may transition once to `Approved`,
-`ChangesRequested`, or `Commented`; pending-to-pending and every replacement of
-a terminal verdict are rejected.
+`ChangesRequested`, or `Commented`; pending-to-pending and every replacement
+of a terminal verdict are rejected.
 
 - `PullRequest::submit_review` rejects duplicate review identifiers.
 - `PullRequest::review` retrieves a review by identifier.
@@ -93,12 +97,13 @@ a terminal verdict are rejected.
 State-changing behavior consumes or borrows the current value and returns a new
 value; failed transitions leave the original value unchanged. Constructors and
 behaviors return domain errors instead of panicking on invalid input.
-Persistence, transport, and external side effects remain outside these crates.
+Persistence, transport, and external side effects remain outside these
+crates.
 
 ## Testing
 
-Domain tests are colocated with their source types. The full domain workspace is
-verified with:
+Domain tests are colocated with their source types. The full domain workspace
+is verified with:
 
 ```text
 cargo test --workspace
