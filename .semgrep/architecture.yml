@@ -299,7 +299,24 @@ rules:
       include:
         - "/crates/application/ports-inbound/src/**"
     patterns:
-      - pattern-regex: '(?m)\bfn\s+execute\s*\((?!\s*&self\s*,\s*request:\s*(?:(?:[A-Za-z_]\w*::)*)[A-Za-z_]\w*Request\s*\)\s*->\s*Result\s*<\s*(?:(?:[A-Za-z_]\w*::)*)[A-Za-z_]\w*Response\b)[^;{]*(?:;|\{)'
+      - pattern-either:
+          - patterns:
+              - pattern: |
+                  fn execute(...);
+              - pattern-not: |
+                  fn execute(&self, request: $REQUEST) -> Result<$RESPONSE, $ERROR>;
+          - patterns:
+              - pattern: |
+                  fn execute(&self, request: $REQUEST) -> Result<$RESPONSE, $ERROR>;
+              - metavariable-regex:
+                  metavariable: $REQUEST
+                  regex: '^(?![A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)*Request$).+'
+          - patterns:
+              - pattern: |
+                  fn execute(&self, request: $REQUEST) -> Result<$RESPONSE, $ERROR>;
+              - metavariable-regex:
+                  metavariable: $RESPONSE
+                  regex: '^(?![A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)*Response$).+'
 
   - id: rust-related-dto-fields-must-use-primitives
     languages:
