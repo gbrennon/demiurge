@@ -124,6 +124,13 @@ boundaries:
 - Git hosts beyond Forgejo, including GitHub, Bitbucket, GitLab, and AWS
   CodeCommit.
 
+## License
+
+Demiurge is licensed under either of the following, at your option:
+
+- [MIT License](LICENSE-MIT)
+- [Apache License, Version 2.0](LICENSE-APACHE)
+
 ## Testing
 
 The workspace uses Cargo's default integration-test discovery. Each crate with
