@@ -11,6 +11,7 @@ path = "src/lib.rs"
 base64 = "0.22"
 git-host = { path = "../git-host" }
 llm = { path = "../llm" }
+vcs = { path = "../vcs" }
 ports-outbound = { path = "../../application/ports-outbound" }
 services = { path = "../../application/services" }
 fernet = "0.2"

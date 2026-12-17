@@ -363,7 +363,7 @@ rules:
         - "/crates/application/ports-outbound/src/**"
     patterns:
       - pattern-regex: '(?m)^\s*(?:async\s+)?fn\s+(?:r#)?[a-z][a-z0-9_]*(?:<[^>\n]+>)?\s*\('
-      - pattern-not-regex: '(?m)^\s*(?:async\s+)?fn\s+(?:r#)?(?:create|load|save|fetch|find|get|list|delete|update|publish|send|store|read|write|append|remove|resolve|check|validate|query|request|subscribe|open|close|build|select|insert|upsert|mark|record|stream|observe)_[a-z][a-z0-9]*(?:_[a-z0-9]+)*(?:<[^>\n]+>)?\s*\('
+      - pattern-not-regex: '(?m)^\s*(?:async\s+)?fn\s+(?:r#)?(?:create|clone|load|save|fetch|find|get|list|delete|update|publish|send|store|read|write|append|remove|resolve|check|validate|query|request|show|pull|subscribe|open|close|build|select|insert|upsert|mark|record|stream|observe)_[a-z][a-z0-9]*(?:_[a-z0-9]+)*(?:<[^>\n]+>)?\s*\('
 
   - id: rust-related-non-infrastructure-no-write-apis
     languages:
@@ -496,7 +496,7 @@ rules:
         - "**/tests/**"
     patterns:
       - pattern-either:
-          - pattern-regex: '(?m)^[ \t]*impl(?:<[^{}\n]+>)?\s+(?!(?:LlmPort|GitHostPort)\b)(?:ports_inbound::)?[A-Za-z_]\w*Port\b\s+for\b'
+          - pattern-regex: '(?m)^[ \t]*impl(?:<[^{}\n]+>)?\s+(?!(?:LlmPort|GitHostPort|VcsPort)\b)(?:ports_inbound::)?[A-Za-z_]\w*Port\b\s+for\b'
           - patterns:
               - pattern: |
                   impl $ALIAS for $TYPE { ... }
@@ -689,13 +689,13 @@ rules:
         - "**/tests/**"
     patterns:
       - pattern-either:
-          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w*\s*(?:<[^>{}]*>)?\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?!&)(?!(?:(?:entities|value_objects|value-objects)::)?(?:Option|Vec|Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|GitPullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId)\b)[A-Za-z_]\w*'
-          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w*\s*(?:<[^>{}]*>)?\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*&\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|GitPullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId)\b)[A-Za-z_]\w*'
-          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w*\s*(?:<[^>{}]*>)?\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?:Option|Vec)\s*<\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|GitPullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId)\b)[A-Za-z_]\w*'
-          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w+\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?:Option|Vec)\s*<\s*(?:Option|Vec)\s*<\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|GitPullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId)\b)[A-Za-z_]\w*'
+          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w*\s*(?:<[^>{}]*>)?\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?!&)(?!(?:(?:entities|value_objects|value-objects)::)?(?:Option|Vec|Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|GitPullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|VcsCommandOutput)\b)[A-Za-z_]\w*'
+          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w*\s*(?:<[^>{}]*>)?\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*&\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|GitPullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|VcsCommandOutput)\b)[A-Za-z_]\w*'
+          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w*\s*(?:<[^>{}]*>)?\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?:Option|Vec)\s*<\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|GitPullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|VcsCommandOutput)\b)[A-Za-z_]\w*'
+          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w+\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?:Option|Vec)\s*<\s*(?:Option|Vec)\s*<\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|GitPullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|VcsCommandOutput)\b)[A-Za-z_]\w*'
           - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w+\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?:Option|Vec)\s*<\s*[\[(]'
           - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w+\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*&\s*\['
-          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w+\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?!&)(?!(?:(?:entities|value_objects|value-objects)::)?(?:Option|Vec|Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|GitPullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId)\b)[\[(]'
+          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w+\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?!&)(?!(?:(?:entities|value_objects|value-objects)::)?(?:Option|Vec|Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|GitPullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|VcsCommandOutput)\b)[\[(]'
 
   - id: rust-related-outbound-port-results-use-domain-types
     languages:
@@ -719,7 +719,7 @@ rules:
     patterns:
       - pattern-either:
           - pattern-regex: '(?ms)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+\w+\s*(?:<[^>{}]*>)?\s*\([^)]*\)\s*->\s*(?!Result\s*<)[A-Za-z_][^;{]*(?:;|\{)'
-          - pattern-regex: '(?ms)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+\w+\s*(?:<[^>{}]*>)?\s*\([^)]*\)\s*->\s*Result\s*<\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|GitPullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId)\b)[^,>]+\s*,'
+          - pattern-regex: '(?ms)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+\w+\s*(?:<[^>{}]*>)?\s*\([^)]*\)\s*->\s*Result\s*<\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|GitPullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|VcsCommandOutput)\b)[^,>]+\s*,'
 
   - id: rust-related-outbound-ports-implemented-only-in-infrastructure
     languages:
@@ -746,7 +746,7 @@ rules:
       - pattern-either:
           - pattern-regex: >-
               (?msx)^[ \t]*use\s+ports[_-]outbound(?:::[^;]+)?;
-              .*?\bimpl(?:<[^{}\n]+>)?\s+(?:[A-Za-z_]\w*::)*(?:LlmPort|GitHostPort|[A-Za-z_]\w*OutboundPort)\b\s+for\b
+              .*?\bimpl(?:<[^{}\n]+>)?\s+(?:[A-Za-z_]\w*::)*(?:LlmPort|GitHostPort|VcsPort|[A-Za-z_]\w*OutboundPort)\b\s+for\b
           - patterns:
               - pattern: |
                   impl $ALIAS for $TYPE { ... }
@@ -792,5 +792,5 @@ rules:
               - metavariable-regex:
                   metavariable: $ORIGINAL
                   regex: '(?:LlmPort|GitHostPort|[A-Za-z_]\w*OutboundPort)'
-          - pattern-regex: '(?m)^[ \t]*impl\s+ports_outbound::(?:LlmPort|GitHostPort|[A-Za-z_]\w*OutboundPort)\b\s+for\b'
+          - pattern-regex: '(?m)^[ \t]*impl\s+ports_outbound::(?:LlmPort|GitHostPort|VcsPort|[A-Za-z_]\w*OutboundPort)\b\s+for\b'
       - pattern-not-regex: '(?m)^\s*#\[cfg\(test\)\]'

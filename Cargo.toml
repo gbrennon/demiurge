@@ -17,6 +17,7 @@ members = [
     "crates/infrastructure/container",
     "crates/infrastructure/llm",
     "crates/infrastructure/git-host",
+    "crates/infrastructure/vcs",
     "crates/presentation/cli",
     "crates/presentation/daemon",
     "crates/presentation/tui",

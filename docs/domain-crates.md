@@ -40,13 +40,13 @@ application boundary.
                                v
   +----------------------------+-------------------------+
   | application/ports-outbound                         |
-  | LlmPort + GitHostPort (domain-facing contracts)   |
+  | LlmPort + GitHostPort + VcsPort (domain-facing)  |
   +----------------------------+-------------------------+
                                |
                                | infrastructure implements ports
                                v
   +------------------------------------------------------+
-  | infrastructure/container, llm, git-host              |
+  | infrastructure/container, llm, git-host, vcs         |
   +------------------------------------------------------+
 
                       DOMAIN CORE
@@ -79,11 +79,12 @@ implemented Git-host adapter without connecting it to review execution.
 | `crates/domain/aggregates` | `aggregates` | Aggregate roots and invariant-preserving transitions | No |
 | `crates/application/dtos` | `dtos` | Inbound request/response DTOs | No |
 | `crates/application/ports-inbound` | `ports-inbound` | Inbound port, errors, and `execute_review` | No |
-| `crates/application/ports-outbound` | `ports-outbound` | Domain-facing outbound contracts and errors | No |
+| `crates/application/ports-outbound` | `ports-outbound` | Domain-facing outbound contracts and errors, including `VcsPort` | No |
 | `crates/application/services` | `services` | `ReviewService`, the inbound-port implementation | No |
 | `crates/infrastructure/container` | `container` | Infrastructure provider composition | Process |
 | `crates/infrastructure/llm` | `llm` | OpenAI-compatible LLM adapter | Network |
-| `crates/infrastructure/git-host` | `git-host` | Forgejo Git-host adapter | Network |
+| `crates/infrastructure/git-host` | `git-host` | Forgejo Git-host adapter for remote PR operations | Network |
+| `crates/infrastructure/vcs` | `vcs` | Git CLI adapter for local repository operations | Process |
 | `crates/presentation/composition` | `composition` | Runtime composition and mode dispatch | Process |
 | `crates/presentation/cli` | `cli` | CLI parsing and review output | Terminal |
 | `crates/presentation/daemon` | `daemon` | Line-oriented daemon presentation | Standard I/O |

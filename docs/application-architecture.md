@@ -29,8 +29,8 @@ crate directory is named after its Cargo package.
   owns `ReviewPort`, `ReviewApplicationError`, and primitive-facing
   `execute_review`.
 - [`ports-outbound`](crates/application.md) at
-  `crates/application/ports-outbound` owns domain-facing `LlmPort` and
-  `GitHostPort` contracts and port errors.
+  `crates/application/ports-outbound` owns domain-facing `LlmPort`,
+  `GitHostPort`, and `VcsPort` contracts and port errors.
 - [`services`](crates/application.md) at `crates/application/services` owns
   `ReviewService`, the sole production implementation of `ReviewPort`.
 
@@ -47,6 +47,8 @@ implemented only by infrastructure adapters.
   OpenAI-compatible LLM adapter.
 - [`git-host`](crates/git-host.md) at `crates/infrastructure/git-host` provides
   the Forgejo pull-request adapter.
+- `vcs` at `crates/infrastructure/vcs` provides the Git CLI adapter for local
+  repository operations.
 
 ### Presentation
 
@@ -71,6 +73,8 @@ The intended dependency matrix is:
   outbound-port traits plus domain crates.
 - `infrastructure` adapters implement outbound-port traits and may depend on
   domain crates; they do not move contracts into presentation or services.
+  `git-host` owns remote pull-request identification/submission, while `vcs`
+  owns local Git commands after a repository is cloned.
 - `dtos` is consumed only by `ports-inbound`.
 - No implementation imports a concrete adapter from another layer; callers
   depend on ports, not adapter implementations.
@@ -139,6 +143,9 @@ handled before settings loading.
 - `ForgejoGitHost` is implemented and can be provided by the container, but it
   is not currently connected to review execution. The current modes receive
   repository, title, and diff as input rather than fetching them from Forgejo.
+- `GitVcs` is implemented and can be provided by the container, but it is not
+  currently connected to review execution. It runs local commands through
+  `git -C <repository> ...` without invoking a shell.
 - Mapping a plain-text LLM completion into structured domain reviews and
   findings remains open. No persisted review lifecycle is created by the
   current application flow.

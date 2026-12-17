@@ -116,6 +116,7 @@ fn constructs_all_public_providers_from_toml_settings() {
 
     let _llm = container.provide_llm();
     let _git_host = container.provide_git_host();
+    let _vcs = container.provide_vcs();
     let _review_service = container.provide_review_service();
     assert!(credentials_path(xdg_directory.path()).is_file());
 }

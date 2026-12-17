@@ -4,8 +4,9 @@ use std::path::{Path, PathBuf};
 
 use git_host::{ForgejoGitHost, GitHostCredentialProvider};
 use llm::OpenAiCompatibleLlm;
-use ports_outbound::{GitHostError, GitHostPort, LlmPort};
+use ports_outbound::{GitHostError, GitHostPort, LlmPort, VcsPort};
 use services::ReviewService;
+use vcs::GitVcs;
 
 use crate::credentials::EncryptedCredentialStore;
 use crate::errors::ContainerError;
@@ -57,6 +58,10 @@ impl Container {
                 key: self.encryption_key.clone(),
             }),
         ))
+    }
+
+    pub fn provide_vcs(&self) -> Box<dyn VcsPort> {
+        Box::new(GitVcs::new())
     }
 
     pub fn provide_review_service(&self) -> ReviewService {
