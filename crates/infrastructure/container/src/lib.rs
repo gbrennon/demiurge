@@ -5,3 +5,4 @@ mod settings;
 
 pub use container::Container;
 pub use errors::{ContainerError, CredentialError};
+pub use git_host_credentials::GitHostCredentials;

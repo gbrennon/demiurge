@@ -1,0 +1,356 @@
+#[cfg(test)]
+mod tests {
+    use diesel::connection::SimpleConnection;
+    use diesel::prelude::*;
+    use diesel::sqlite::SqliteConnection;
+    use diesel_migrations::MigrationHarness;
+    use tempfile::TempDir;
+
+    use persistence::credentials_schema::git_host_credentials::dsl as credentials;
+    use persistence::{EncryptedCredentialStore, MIGRATIONS, SqliteCipher};
+
+    const KEY: &str = "store encryption key";
+    const WRONG_KEY: &str = "wrong encryption key";
+    const PROVIDER: &str = "forgejo";
+    const REPOSITORY: &str = "gbrennon/demiurge";
+    const TOKEN: &str = "credential-token";
+    const LEGACY_SCHEMA: &str = "\
+        CREATE TABLE IF NOT EXISTS git_host_credentials (\
+            provider TEXT NOT NULL,\
+            repository TEXT,\
+            ciphertext BLOB NOT NULL,\
+            PRIMARY KEY (provider, repository)\
+        )\
+    ";
+
+    fn database_path(directory: &TempDir) -> std::path::PathBuf {
+        directory.path().join("credentials.sqlite")
+    }
+
+    fn database_connection(directory: &TempDir) -> SqliteConnection {
+        let path = database_path(directory);
+        let mut connection =
+            SqliteConnection::establish(path.to_str().expect("database path should be UTF-8"))
+                .expect("database opens");
+        connection
+            .run_pending_migrations(MIGRATIONS)
+            .expect("database migrations run");
+        connection
+    }
+
+    fn legacy_connection(directory: &TempDir) -> SqliteConnection {
+        let path = database_path(directory);
+        SqliteConnection::establish(path.to_str().expect("database path should be UTF-8"))
+            .expect("database opens")
+    }
+
+    fn store_with_schema(directory: &TempDir, key: &str) -> EncryptedCredentialStore {
+        EncryptedCredentialStore::open(database_path(directory), key).expect("store opens")
+    }
+
+    fn create_legacy_database(directory: &TempDir) {
+        let mut connection = legacy_connection(directory);
+        connection
+            .batch_execute(LEGACY_SCHEMA)
+            .expect("legacy schema creates");
+    }
+
+    fn insert_credential(
+        directory: &TempDir,
+        provider_name: &str,
+        repository_name: Option<&str>,
+        key: &str,
+        token: &str,
+    ) {
+        let mut connection = database_connection(directory);
+        let ciphertext = SqliteCipher::new(key).expect("valid key").encrypt(token);
+        let repository = repository_name.map(str::to_owned);
+        diesel::insert_into(credentials::git_host_credentials)
+            .values((
+                credentials::provider.eq(provider_name.to_owned()),
+                credentials::repository.eq(repository),
+                credentials::ciphertext.eq(ciphertext),
+            ))
+            .execute(&mut connection)
+            .expect("credential inserts");
+    }
+
+    fn insert_legacy_credential(
+        directory: &TempDir,
+        provider_name: &str,
+        repository_name: Option<&str>,
+        key: &str,
+        token: &str,
+    ) {
+        let mut connection = legacy_connection(directory);
+        let ciphertext = SqliteCipher::new(key).expect("valid key").encrypt(token);
+        let repository = repository_name.map(str::to_owned);
+        diesel::insert_into(credentials::git_host_credentials)
+            .values((
+                credentials::provider.eq(provider_name.to_owned()),
+                credentials::repository.eq(repository),
+                credentials::ciphertext.eq(ciphertext),
+            ))
+            .execute(&mut connection)
+            .expect("legacy credential inserts");
+    }
+
+    fn insert_corrupt_credential(directory: &TempDir) {
+        let mut connection = database_connection(directory);
+        diesel::insert_into(credentials::git_host_credentials)
+            .values((
+                credentials::provider.eq(PROVIDER.to_owned()),
+                credentials::repository.eq(Some(REPOSITORY.to_owned())),
+                credentials::ciphertext.eq(b"corrupt-ciphertext".to_vec()),
+            ))
+            .execute(&mut connection)
+            .expect("credential inserts");
+    }
+    #[test]
+    fn stores_encrypted_credential_and_round_trips() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = store_with_schema(&directory, KEY);
+
+        store
+            .store(PROVIDER, Some(REPOSITORY), TOKEN)
+            .expect("credential stores");
+
+        assert_eq!(
+            store
+                .get(PROVIDER, Some(REPOSITORY))
+                .expect("credential reads"),
+            Some(TOKEN.to_owned())
+        );
+
+        let mut connection = database_connection(&directory);
+        let ciphertext: Vec<u8> = credentials::git_host_credentials
+            .filter(credentials::provider.eq(PROVIDER))
+            .filter(credentials::repository.eq(Some(REPOSITORY.to_owned())))
+            .select(credentials::ciphertext)
+            .first(&mut connection)
+            .expect("ciphertext reads");
+
+        assert_ne!(ciphertext, TOKEN.as_bytes());
+        assert!(!String::from_utf8_lossy(&ciphertext).contains(TOKEN));
+    }
+
+    #[test]
+    fn normalizes_empty_repository_scope_when_storing() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = store_with_schema(&directory, KEY);
+
+        store
+            .store(PROVIDER, Some(""), TOKEN)
+            .expect("global credential stores");
+
+        assert_eq!(
+            store
+                .get(PROVIDER, Some(REPOSITORY))
+                .expect("credential reads"),
+            Some(TOKEN.to_owned())
+        );
+    }
+
+    #[test]
+    fn rejects_duplicate_provider_global_credentials() {
+        let directory = TempDir::new().expect("temporary directory");
+        let _store = store_with_schema(&directory, KEY);
+        insert_credential(&directory, PROVIDER, None, KEY, TOKEN);
+
+        let mut connection = database_connection(&directory);
+        let ciphertext = SqliteCipher::new(KEY)
+            .expect("valid key")
+            .encrypt("second-token");
+        let error = diesel::insert_into(credentials::git_host_credentials)
+            .values((
+                credentials::provider.eq(PROVIDER.to_owned()),
+                credentials::repository.eq(None::<String>),
+                credentials::ciphertext.eq(ciphertext),
+            ))
+            .execute(&mut connection)
+            .expect_err("duplicate provider-global credentials must be rejected");
+
+        assert!(matches!(
+            error,
+            diesel::result::Error::DatabaseError(
+                diesel::result::DatabaseErrorKind::UniqueViolation,
+                _,
+            )
+        ));
+    }
+
+    #[test]
+    fn returns_repository_credential_before_provider_global_credential() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = store_with_schema(&directory, KEY);
+        insert_credential(&directory, PROVIDER, None, KEY, "global-token");
+        insert_credential(&directory, PROVIDER, Some(REPOSITORY), KEY, TOKEN);
+
+        assert_eq!(
+            store
+                .get(PROVIDER, Some(REPOSITORY))
+                .expect("credential reads"),
+            Some(TOKEN.to_owned())
+        );
+    }
+
+    #[test]
+    fn returns_global_credential_when_repository_credential_is_absent() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = store_with_schema(&directory, KEY);
+        insert_credential(&directory, PROVIDER, None, KEY, TOKEN);
+
+        assert_eq!(
+            store
+                .get(PROVIDER, Some(REPOSITORY))
+                .expect("credential reads"),
+            Some(TOKEN.to_owned())
+        );
+    }
+
+    #[test]
+    fn returns_empty_repository_credential_as_global_credential() {
+        let directory = TempDir::new().expect("temporary directory");
+        create_legacy_database(&directory);
+        insert_legacy_credential(&directory, PROVIDER, Some(""), KEY, TOKEN);
+        let store = store_with_schema(&directory, KEY);
+
+        assert_eq!(
+            store
+                .get(PROVIDER, Some(REPOSITORY))
+                .expect("credential reads"),
+            Some(TOKEN.to_owned())
+        );
+    }
+
+    #[test]
+    fn normalizes_mixed_global_encodings_before_lookup() {
+        let directory = TempDir::new().expect("temporary directory");
+        create_legacy_database(&directory);
+        insert_legacy_credential(&directory, PROVIDER, Some(""), KEY, "legacy-empty-token");
+        insert_legacy_credential(&directory, PROVIDER, None, KEY, "canonical-null-token");
+        let store = store_with_schema(&directory, KEY);
+
+        assert_eq!(
+            store
+                .get(PROVIDER, Some(REPOSITORY))
+                .expect("credential reads"),
+            Some("canonical-null-token".to_owned())
+        );
+
+        let mut connection = database_connection(&directory);
+        let (count, repository): (i64, Option<String>) = credentials::git_host_credentials
+            .filter(credentials::provider.eq(PROVIDER))
+            .select((
+                diesel::dsl::count_star(),
+                diesel::dsl::min(credentials::repository),
+            ))
+            .first(&mut connection)
+            .expect("global credentials query");
+        assert_eq!(count, 1);
+        assert_eq!(repository, None);
+        let ciphertext = SqliteCipher::new(KEY)
+            .expect("valid key")
+            .encrypt("replacement-token");
+        let error = diesel::insert_into(credentials::git_host_credentials)
+            .values((
+                credentials::provider.eq(PROVIDER.to_owned()),
+                credentials::repository.eq(Some(String::new())),
+                credentials::ciphertext.eq(ciphertext),
+            ))
+            .execute(&mut connection)
+            .expect_err("mixed global encodings must be rejected");
+        assert!(matches!(
+            error,
+            diesel::result::Error::DatabaseError(
+                diesel::result::DatabaseErrorKind::UniqueViolation,
+                _,
+            )
+        ));
+    }
+    #[test]
+    fn normalizes_duplicate_null_global_credentials_before_index_creation() {
+        let directory = TempDir::new().expect("temporary directory");
+        create_legacy_database(&directory);
+        insert_legacy_credential(&directory, PROVIDER, None, KEY, "first-null-token");
+        insert_legacy_credential(&directory, PROVIDER, None, KEY, "second-null-token");
+
+        let store = store_with_schema(&directory, KEY);
+
+        assert_eq!(
+            store
+                .get(PROVIDER, Some(REPOSITORY))
+                .expect("credential reads"),
+            Some("first-null-token".to_owned())
+        );
+
+        let mut connection = database_connection(&directory);
+        let count: i64 = credentials::git_host_credentials
+            .filter(credentials::provider.eq(PROVIDER))
+            .filter(credentials::repository.is_null())
+            .count()
+            .get_result(&mut connection)
+            .expect("global credentials query");
+        assert_eq!(count, 1);
+    }
+
+    #[test]
+    fn returns_none_when_no_credential_matches() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = store_with_schema(&directory, KEY);
+
+        assert_eq!(
+            store
+                .get(PROVIDER, Some(REPOSITORY))
+                .expect("credential reads"),
+            None
+        );
+    }
+
+    #[test]
+    fn rejects_a_missing_key_without_revealing_it() {
+        let directory = TempDir::new().expect("temporary directory");
+        let error = match EncryptedCredentialStore::open(database_path(&directory), "") {
+            Ok(_) => panic!("missing key must fail"),
+            Err(error) => error,
+        };
+
+        let message = error.to_string();
+        assert!(!message.contains(TOKEN));
+        assert!(!message.contains(KEY));
+    }
+
+    #[test]
+    fn rejects_a_wrong_key_without_revealing_the_key_or_token() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = store_with_schema(&directory, KEY);
+        insert_credential(&directory, PROVIDER, Some(REPOSITORY), KEY, TOKEN);
+        let wrong_store = EncryptedCredentialStore::open(database_path(&directory), WRONG_KEY)
+            .expect("wrong key still forms a valid cipher");
+
+        let error = match wrong_store.get(PROVIDER, Some(REPOSITORY)) {
+            Ok(_) => panic!("wrong key must fail"),
+            Err(error) => error,
+        };
+        let message = error.to_string();
+        assert!(!message.contains(KEY));
+        assert!(!message.contains(WRONG_KEY));
+        assert!(!message.contains(TOKEN));
+        drop(store);
+    }
+
+    #[test]
+    fn rejects_corrupt_ciphertext_without_revealing_the_ciphertext() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = store_with_schema(&directory, KEY);
+        insert_corrupt_credential(&directory);
+
+        let error = match store.get(PROVIDER, Some(REPOSITORY)) {
+            Ok(_) => panic!("corrupt ciphertext must fail"),
+            Err(error) => error,
+        };
+        let message = error.to_string();
+        assert!(!message.contains("corrupt-ciphertext"));
+        assert!(!message.contains(KEY));
+    }
+}
