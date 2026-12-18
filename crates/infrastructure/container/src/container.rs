@@ -6,7 +6,7 @@ use git_host::{ForgejoGitHost, GitHostCredentialProvider};
 use llm::OpenAiCompatibleLlm;
 use ports_outbound::{GitHostError, GitHostPort, LlmPort, VcsPort};
 use services::ReviewService;
-use vcs::GitVcs;
+use vcs::{GitCommandExecutor, GitVcs};
 
 use crate::credentials::EncryptedCredentialStore;
 use crate::errors::ContainerError;
@@ -61,7 +61,7 @@ impl Container {
     }
 
     pub fn provide_vcs(&self) -> Box<dyn VcsPort> {
-        Box::new(GitVcs::new())
+        Box::new(GitVcs::new(GitCommandExecutor::new()))
     }
 
     pub fn provide_review_service(&self) -> ReviewService {
