@@ -36,7 +36,6 @@ pub enum CompositionError {
 }
 
 impl std::fmt::Display for CompositionError {
-    // nosemgrep: rust-related-no-unjustified-mutable-bindings -- Display requires a mutable Formatter by the standard trait contract.
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::MissingConfigPath => formatter.write_str("--config requires a path"),
@@ -148,7 +147,6 @@ impl Application {
         let input = BufReader::new(io::stdin().lock());
         let output = RefCell::new(io::stdout().lock());
         Daemon::new(port).run(input, |line| {
-            // nosemgrep: rust-related-non-infrastructure-no-write-apis -- the composition root owns daemon stdout delivery.
             output.borrow_mut().write_all(line.as_bytes())?;
             output.borrow_mut().flush()
         })?;
