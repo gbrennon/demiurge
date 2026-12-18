@@ -56,10 +56,13 @@ The JSON DTO/port pairs are declared and tested as contracts. They are not evide
 
 ## Implemented runtime sequence
 
-The production review path is one synchronous LLM request. `src/main.rs` calls `composition::Application`; composition extracts arguments and configuration, constructs a `Container`, obtains `ReviewService` through `Container::provide_review_service`, and dispatches `review`, `daemon`, or compatibility `tui`.
+The production review path is one synchronous LLM request. `src/main.rs` calls `composition::run()`, which constructs and runs `composition::Application`; composition extracts arguments and configuration, constructs a `Container`, obtains `ReviewService` through `Container::provide_review_service`, and dispatches `review`, `daemon`, or compatibility `tui`.
 
 ```text
 src/main.rs
+    |
+    v
+composition::run()
     |
     v
 composition::Application

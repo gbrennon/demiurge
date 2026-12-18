@@ -55,4 +55,4 @@ Use the canonical fast local command:
 just test-local
 ```
 
-Other local checks are documented in [docs/development.md](docs/development.md). The live llama.cpp integration test is opt-in and requires both `DEMIURGE_LLAMA_CPP_E2E=1` and an intentionally available `DEMIURGE_LLAMA_CPP_ENDPOINT`.
+Other local checks are documented in [docs/development.md](docs/development.md). The live llama.cpp integration test is gated by `DEMIURGE_LLAMA_CPP_E2E=1`. `DEMIURGE_LLAMA_CPP_ENDPOINT` is optional and overrides the test's default endpoint when an alternate server is intentionally available.
