@@ -133,11 +133,11 @@ Demiurge is licensed under either of the following, at your option:
 
 ## Testing
 
-The workspace uses Cargo's default integration-test discovery. Each crate with
-integration or end-to-end coverage has one `tests/integration.rs` entrypoint,
-which loads modules from `tests/integration/mod.rs`. The individual test files
-are nested below that directory so Cargo treats the entrypoint as one
-integration-test target.
+The workspace uses Cargo's default test discovery. Unit tests live beside
+production code in the same source file. Integration tests live directly in
+the `tests/` directory of application, infrastructure, and presentation
+crates. End-to-end tests live directly in the root crate's `tests/` directory.
+There are no `integration/` or `e2e/` subdirectories inside `tests/`.
 
 Run the complete workspace suite with:
 
