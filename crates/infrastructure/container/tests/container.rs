@@ -28,15 +28,15 @@ mod tests {
             };
 
             unsafe {
-                match xdg_config_home {
-                    Some(path) => env::set_var("XDG_CONFIG_HOME", path),
-                    None => env::remove_var("XDG_CONFIG_HOME"),
-                }
+                xdg_config_home.map_or_else(
+                    || env::remove_var("XDG_CONFIG_HOME"),
+                    |path| env::set_var("XDG_CONFIG_HOME", path),
+                );
                 env::set_var("HOME", home);
-                match encryption_key {
-                    Some(key) => env::set_var("DEMIURGE_ENCRYPTION_KEY", key),
-                    None => env::remove_var("DEMIURGE_ENCRYPTION_KEY"),
-                }
+                encryption_key.map_or_else(
+                    || env::remove_var("DEMIURGE_ENCRYPTION_KEY"),
+                    |key| env::set_var("DEMIURGE_ENCRYPTION_KEY", key),
+                );
             }
 
             guard
@@ -53,10 +53,7 @@ mod tests {
 
     fn restore_environment(name: &str, value: Option<OsString>) {
         unsafe {
-            match value {
-                Some(value) => env::set_var(name, value),
-                None => env::remove_var(name),
-            }
+            value.map_or_else(|| env::remove_var(name), |value| env::set_var(name, value));
         }
     }
 
@@ -119,6 +116,9 @@ endpoint = "https://git.example.test"
         let _git_host = container.provide_git_host();
         let _vcs = container.provide_vcs();
         let _review_service = container.provide_review_service();
+        let _candidate_service = container.provide_discover_review_candidates_service();
+        let _plan_service = container.provide_plan_review_service();
+        let _execute_service = container.provide_execute_review_service();
         assert!(credentials_path(xdg_directory.path()).is_file());
     }
 
@@ -145,10 +145,9 @@ endpoint = "https://git.example.test"
         let _environment =
             EnvironmentGuard::set(Some(xdg_directory.path()), home_directory.path(), None);
 
-        let error = match Container::from_settings_path(write_settings(&settings_directory)) {
-            Ok(_) => panic!("missing key must fail"),
-            Err(error) => error,
-        };
+        let error = Container::from_settings_path(write_settings(&settings_directory))
+            .err()
+            .expect("missing key must fail");
 
         assert!(matches!(error, ContainerError::MissingEncryptionKey));
         assert!(!credentials_path(xdg_directory.path()).exists());
@@ -164,10 +163,9 @@ endpoint = "https://git.example.test"
         let _environment =
             EnvironmentGuard::set(Some(xdg_directory.path()), home_directory.path(), Some(""));
 
-        let error = match Container::from_settings_path(write_settings(&settings_directory)) {
-            Ok(_) => panic!("empty key must fail"),
-            Err(error) => error,
-        };
+        let error = Container::from_settings_path(write_settings(&settings_directory))
+            .err()
+            .expect("empty key must fail");
 
         assert!(matches!(error, ContainerError::MissingEncryptionKey));
         assert!(!credentials_path(xdg_directory.path()).exists());
