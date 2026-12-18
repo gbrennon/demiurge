@@ -30,45 +30,47 @@ impl LlmPort for OpenAiCompatibleLlm {
     fn request_completion(&self, request: LlmRequest) -> Result<LlmResponse, LlmError> {
         let url = self.completions_url();
         let response = ureq::post(&url)
-            .send_json(request_payload(
-                &self.model,
-                request.prompt(),
-                request.continuation(),
-            ))
+            .send_json(self.request_payload(&request))
             .map_err(|error| LlmError::Unavailable(error.to_string()))?;
-        parse_response(response)
+        Self::parse_response(response)
     }
 }
 
-fn request_payload(model: &str, prompt: &str, continuation: Option<&str>) -> Value {
-    let messages = std::iter::once(json!({"role": "user", "content": prompt}))
-        .chain(continuation.map(|content| json!({"role": "assistant", "content": content})))
-        .collect::<Vec<_>>();
-    json!({"model": model, "messages": messages})
-}
+impl OpenAiCompatibleLlm {
+    fn request_payload(&self, request: &LlmRequest) -> Value {
+        let messages = std::iter::once(json!({"role": "user", "content": request.prompt()}))
+            .chain(
+                request
+                    .continuation()
+                    .map(|content| json!({"role": "assistant", "content": content})),
+            )
+            .collect::<Vec<_>>();
+        json!({"model": self.model, "messages": messages})
+    }
 
-fn parse_response(response: ureq::Response) -> Result<LlmResponse, LlmError> {
-    let body = response
-        .into_json::<Value>()
-        .map_err(|error| LlmError::Provider(error.to_string()))?;
-    let choice = body
-        .get("choices")
-        .and_then(Value::as_array)
-        .and_then(|choices| choices.first())
-        .ok_or_else(|| LlmError::Provider("LLM response contained no choices".to_owned()))?;
-    parse_choice(choice)
-}
+    fn parse_response(response: ureq::Response) -> Result<LlmResponse, LlmError> {
+        let body = response
+            .into_json::<Value>()
+            .map_err(|error| LlmError::Provider(error.to_string()))?;
+        let choice = body
+            .get("choices")
+            .and_then(Value::as_array)
+            .and_then(|choices| choices.first())
+            .ok_or_else(|| LlmError::Provider("LLM response contained no choices".to_owned()))?;
+        Self::parse_choice(choice)
+    }
 
-fn parse_choice(choice: &Value) -> Result<LlmResponse, LlmError> {
-    let finish_reason = choice
-        .get("finish_reason")
-        .and_then(Value::as_str)
-        .ok_or_else(|| LlmError::Provider("LLM response omitted finish_reason".to_owned()))?;
-    let content = choice
-        .get("message")
-        .and_then(|message| message.get("content"))
-        .and_then(Value::as_str)
-        .map(str::to_owned);
+    fn parse_choice(choice: &Value) -> Result<LlmResponse, LlmError> {
+        let finish_reason = choice
+            .get("finish_reason")
+            .and_then(Value::as_str)
+            .ok_or_else(|| LlmError::Provider("LLM response omitted finish_reason".to_owned()))?;
+        let content = choice
+            .get("message")
+            .and_then(|message| message.get("content"))
+            .and_then(Value::as_str)
+            .map(str::to_owned);
 
-    Ok(LlmResponse::new(content, finish_reason.to_owned()))
+        Ok(LlmResponse::new(content, finish_reason.to_owned()))
+    }
 }
