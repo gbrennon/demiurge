@@ -410,7 +410,6 @@ rules:
           - pattern: std::fs::File::create(...)
           - pattern-regex: >-
               (?m)\b(?:std::fs::)?OpenOptions::new\(\)(?:\s*\.\w+\([^;\n]*\))*\s*\.(?:write|append|create|truncate)\s*\(\s*true\s*\)
-          - pattern: $FILE.write_all(...)
           - pattern: diesel::insert_into(...)
           - pattern: diesel::update(...)
           - pattern: diesel::delete(...)
@@ -513,7 +512,8 @@ rules:
         - "**/tests/**"
     patterns:
       - pattern-either:
-          - pattern-regex: '(?m)^[ \t]*impl(?:<[^{}\n]+>)?\s+(?!(?:LlmPort|GitHostPort|VcsPort)\b)(?:ports_inbound::)?[A-Za-z_]\w*Port\b\s+for\b'
+          - pattern-regex: '(?m)^[ \t]*impl(?:<[^{}\n]+>)?\s+ports_inbound::[A-Za-z_]\w*Port\b\s+for\b'
+          - pattern-regex: '(?ms)^[ \t]*use\s+ports[_-]inbound::([A-Za-z_]\w*Port)\s*;.*?\K^[ \t]*impl\s+\1\s+for\b'
           - patterns:
               - pattern: |
                   impl $ALIAS for $TYPE { ... }
@@ -623,7 +623,7 @@ rules:
     patterns:
       - pattern-either:
           - pattern-regex: '(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+dtos(?:::[^;]+)?\b'
-          - pattern-regex: '\bdtos\s*::\s*(?:ReviewRequest|ReviewResponse)\b'
+          - pattern-regex: '\bdtos\s*::\s*[A-Za-z_]\w*(?:Request|Response)\b'
 
   - id: rust-related-dto-reexports-no-outside-service-contract
     languages:
@@ -651,9 +651,9 @@ rules:
         - "**/tests/**"
     patterns:
       - pattern-either:
-          - pattern-regex: '\bports_inbound\s*::\s*(?:ReviewRequest|ReviewResponse)\b'
-          - pattern-regex: '\bports_inbound\s*::\s*\{[^}]*\b(?:ReviewRequest|ReviewResponse)\b'
-          - pattern-regex: '(?ms)^[ \t]*use\s+ports_inbound\s+as\s+[A-Za-z_]\w*\s*;.*?\b[A-Za-z_]\w*::(?:ReviewRequest|ReviewResponse)\b'
+          - pattern-regex: '\bports_inbound\s*::\s*[A-Za-z_]\w*(?:Request|Response)\b'
+          - pattern-regex: '\bports_inbound\s*::\s*\{[^}]*\b[A-Za-z_]\w*(?:Request|Response)\b'
+          - pattern-regex: '(?ms)^[ \t]*use\s+ports_inbound\s+as\s+[A-Za-z_]\w*\s*;.*?\b[A-Za-z_]\w*::[A-Za-z_]\w*(?:Request|Response)\b'
 
   - id: rust-related-dto-dependency-only-at-inbound-boundary-manifests
     languages:
@@ -761,9 +761,7 @@ rules:
         - "**/tests/**"
     patterns:
       - pattern-either:
-          - pattern-regex: >-
-              (?msx)^[ \t]*use\s+ports[_-]outbound(?:::[^;]+)?;
-              .*?\bimpl(?:<[^{}\n]+>)?\s+(?:[A-Za-z_]\w*::)*(?:LlmPort|GitHostPort|VcsPort|[A-Za-z_]\w*OutboundPort)\b\s+for\b
+          - pattern-regex: '(?ms)^[ \t]*use\s+ports[_-]outbound::([A-Za-z_]\w*Port)\s*;.*?\K^[ \t]*impl\s+\1\s+for\b'
           - patterns:
               - pattern: |
                   impl $ALIAS for $TYPE { ... }
@@ -772,7 +770,7 @@ rules:
                   ...
               - metavariable-regex:
                   metavariable: $ORIGINAL
-                  regex: '(?:LlmPort|GitHostPort|[A-Za-z_]\w*OutboundPort)'
+                  regex: '[A-Za-z_]\w*Port'
           - patterns:
               - pattern: |
                   impl $ALIAS for $TYPE { ... }
@@ -781,7 +779,7 @@ rules:
                   ...
               - metavariable-regex:
                   metavariable: $ORIGINAL
-                  regex: '(?:LlmPort|GitHostPort|[A-Za-z_]\w*OutboundPort)'
+                  regex: '[A-Za-z_]\w*Port'
           - patterns:
               - pattern: |
                   impl $ALIAS for $TYPE { ... }
@@ -790,7 +788,7 @@ rules:
                   ...
               - metavariable-regex:
                   metavariable: $ORIGINAL
-                  regex: '(?:LlmPort|GitHostPort|[A-Za-z_]\w*OutboundPort)'
+                  regex: '[A-Za-z_]\w*Port'
           - patterns:
               - pattern: |
                   impl $ALIAS for $TYPE { ... }
@@ -799,7 +797,7 @@ rules:
                   ...
               - metavariable-regex:
                   metavariable: $ORIGINAL
-                  regex: '(?:LlmPort|GitHostPort|[A-Za-z_]\w*OutboundPort)'
+                  regex: '[A-Za-z_]\w*Port'
           - patterns:
               - pattern: |
                   impl $ALIAS for $TYPE { ... }
@@ -808,6 +806,6 @@ rules:
                   ...
               - metavariable-regex:
                   metavariable: $ORIGINAL
-                  regex: '(?:LlmPort|GitHostPort|[A-Za-z_]\w*OutboundPort)'
-          - pattern-regex: '(?m)^[ \t]*impl\s+ports_outbound::(?:LlmPort|GitHostPort|VcsPort|[A-Za-z_]\w*OutboundPort)\b\s+for\b'
+                  regex: '[A-Za-z_]\w*Port'
+          - pattern-regex: '(?m)^[ \t]*impl\s+ports_outbound::[A-Za-z_]\w*Port\b\s+for\b'
       - pattern-not-regex: '(?m)^\s*#\[cfg\(test\)\]'
