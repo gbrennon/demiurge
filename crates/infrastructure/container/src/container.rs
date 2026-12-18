@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use git_host::{ForgejoGitHost, GitHostCredentialProvider};
 use llm::OpenAiCompatibleLlm;
-use ports_outbound::{GitHostError, GitHostPort, LlmPort, VcsPort};
+use ports_outbound::{PullRequestError, PullRequestPort, RepositoryPort, ReviewModelPort};
 use services::ReviewService;
 use vcs::{GitCommandExecutor, GitVcs};
 
@@ -43,14 +43,14 @@ impl Container {
         })
     }
 
-    pub fn provide_llm(&self) -> Box<dyn LlmPort> {
+    pub fn provide_llm(&self) -> Box<dyn ReviewModelPort> {
         Box::new(OpenAiCompatibleLlm::new(
             self.settings.llm_endpoint().to_owned(),
             self.settings.llm_model().to_owned(),
         ))
     }
 
-    pub fn provide_git_host(&self) -> Box<dyn GitHostPort> {
+    pub fn provide_git_host(&self) -> Box<dyn PullRequestPort> {
         Box::new(ForgejoGitHost::new(
             self.settings.git_host_endpoint().to_owned(),
             Box::new(Credentials {
@@ -60,7 +60,7 @@ impl Container {
         ))
     }
 
-    pub fn provide_vcs(&self) -> Box<dyn VcsPort> {
+    pub fn provide_vcs(&self) -> Box<dyn RepositoryPort> {
         Box::new(GitVcs::new(GitCommandExecutor::new()))
     }
 
@@ -88,9 +88,9 @@ struct Credentials {
 }
 
 impl GitHostCredentialProvider for Credentials {
-    fn token_for(&self, repository: &str) -> Result<Option<String>, GitHostError> {
+    fn token_for(&self, repository: &str) -> Result<Option<String>, PullRequestError> {
         let store = EncryptedCredentialStore::open(&self.path, &self.key)
-            .map_err(|error| GitHostError::Provider(error.to_string()))?;
+            .map_err(|error| PullRequestError::Provider(error.to_string()))?;
         store.token_for(repository)
     }
 }

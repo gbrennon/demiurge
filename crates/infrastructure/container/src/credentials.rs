@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use git_host::GitHostCredentialProvider;
-use ports_outbound::GitHostError;
+use ports_outbound::PullRequestError;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::errors::CredentialError;
@@ -133,9 +133,9 @@ impl EncryptedCredentialStore {
 }
 
 impl GitHostCredentialProvider for EncryptedCredentialStore {
-    fn token_for(&self, repository: &str) -> Result<Option<String>, GitHostError> {
+    fn token_for(&self, repository: &str) -> Result<Option<String>, PullRequestError> {
         self.get("forgejo", Some(repository))
-            .map_err(|error| GitHostError::Provider(error.to_string()))
+            .map_err(|error| PullRequestError::Provider(error.to_string()))
     }
 }
 
@@ -144,7 +144,7 @@ mod tests {
     use std::thread;
 
     use git_host::ForgejoGitHost;
-    use ports_outbound::GitHostPort;
+    use ports_outbound::PullRequestPort;
     use rusqlite::{Connection, params};
     use tempfile::TempDir;
     use tiny_http::{Response, Server};
@@ -215,7 +215,7 @@ mod tests {
                 .map(|header| header.value.as_str().to_owned());
             request
                 .respond(Response::from_string(
-                    r#"{"number":7,"title":"Improve review","body":"Details","html_url":"https://forgejo.example/acme/demo/pulls/7","head":{"sha":"abc123"}}"#,
+                    r#"{"number":7,"title":"Improve review","head":{"sha":"abc123","ref":"feature/reviews"},"base":{"ref":"main"}}"#,
                 ))
                 .expect("write test response");
             authorization

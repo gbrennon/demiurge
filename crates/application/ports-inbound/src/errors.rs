@@ -1,7 +1,7 @@
-use ports_outbound::LlmError;
+use ports_outbound::ReviewModelError;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReviewApplicationError {
-    Llm(LlmError),
+    ReviewModel(ReviewModelError),
     InvalidCompletion(String),
 }

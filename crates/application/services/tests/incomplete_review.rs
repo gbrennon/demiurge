@@ -1,14 +1,17 @@
 mod tests {
     use ports_inbound::{ReviewApplicationError, ReviewPort, ReviewRequest};
-    use ports_outbound::{LlmError, LlmPort};
+    use ports_outbound::{ReviewModelError, ReviewModelPort};
     use services::ReviewService;
-    use value_objects::{LlmRequest, LlmResponse};
+    use value_objects::{ReviewModelRequest, ReviewModelResponse};
 
-    struct TruncatedLlm;
+    struct TruncatedReviewModel;
 
-    impl LlmPort for TruncatedLlm {
-        fn request_completion(&self, _request: LlmRequest) -> Result<LlmResponse, LlmError> {
-            Ok(LlmResponse::new(
+    impl ReviewModelPort for TruncatedReviewModel {
+        fn request_completion(
+            &self,
+            _request: ReviewModelRequest,
+        ) -> Result<ReviewModelResponse, ReviewModelError> {
+            Ok(ReviewModelResponse::new(
                 Some("partial review".to_owned()),
                 "length".to_owned(),
             ))
@@ -17,7 +20,7 @@ mod tests {
 
     #[test]
     fn rejects_length_terminated_completion() {
-        let service = ReviewService::new(Box::new(TruncatedLlm));
+        let service = ReviewService::new(Box::new(TruncatedReviewModel));
         let request = ReviewRequest::new(
             "gbrennon/demiurge".to_owned(),
             17,
@@ -28,7 +31,7 @@ mod tests {
         assert_eq!(
             service.execute(request),
             Err(ReviewApplicationError::InvalidCompletion(
-                "LLM completion did not stop normally".to_owned(),
+                "Review model completion did not stop normally".to_owned(),
             ))
         );
     }

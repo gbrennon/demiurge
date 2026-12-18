@@ -1,10 +1,10 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LlmRequest {
+pub struct ReviewModelRequest {
     prompt: String,
     continuation: Option<String>,
 }
 
-impl LlmRequest {
+impl ReviewModelRequest {
     pub fn new(prompt: String, continuation: Option<String>) -> Self {
         Self {
             prompt,

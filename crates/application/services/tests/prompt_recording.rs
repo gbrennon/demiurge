@@ -2,28 +2,31 @@ mod tests {
     use std::sync::{Arc, Mutex};
 
     use ports_inbound::{ReviewPort, ReviewRequest};
-    use ports_outbound::{LlmError, LlmPort};
+    use ports_outbound::{ReviewModelError, ReviewModelPort};
     use services::ReviewService;
-    use value_objects::{LlmRequest, LlmResponse};
+    use value_objects::{ReviewModelRequest, ReviewModelResponse};
 
-    struct RecordingLlm {
-        requests: Arc<Mutex<Vec<LlmRequest>>>,
+    struct RecordingReviewModel {
+        requests: Arc<Mutex<Vec<ReviewModelRequest>>>,
     }
 
-    impl LlmPort for RecordingLlm {
-        fn request_completion(&self, request: LlmRequest) -> Result<LlmResponse, LlmError> {
+    impl ReviewModelPort for RecordingReviewModel {
+        fn request_completion(
+            &self,
+            request: ReviewModelRequest,
+        ) -> Result<ReviewModelResponse, ReviewModelError> {
             self.requests
                 .lock()
                 .expect("request storage should not be poisoned")
                 .push(request);
-            Ok(LlmResponse::text("Review completed.".to_owned()))
+            Ok(ReviewModelResponse::text("Review completed.".to_owned()))
         }
     }
 
     #[test]
-    fn sends_pull_request_context_to_the_llm() {
+    fn sends_pull_request_context_to_the_review_model() {
         let requests = Arc::new(Mutex::new(Vec::new()));
-        let service = ReviewService::new(Box::new(RecordingLlm {
+        let service = ReviewService::new(Box::new(RecordingReviewModel {
             requests: Arc::clone(&requests),
         }));
         let request = ReviewRequest::new(
@@ -35,7 +38,7 @@ mod tests {
 
         service
             .execute(request)
-            .expect("recording LLM should succeed");
+            .expect("recording review model should succeed");
 
         let recorded = requests
             .lock()

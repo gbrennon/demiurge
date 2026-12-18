@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use ports_outbound::VcsPort;
+use ports_outbound::RepositoryPort;
 use tempfile::TempDir;
 use value_objects::{NonEmptyText, RepositoryPath, RevisionId};
 use vcs::{GitCommandExecutor, GitVcs};

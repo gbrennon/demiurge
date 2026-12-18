@@ -1,8 +1,8 @@
 use std::ffi::OsString;
 use std::process::Output;
 
-use ports_outbound::{VcsError, VcsPort};
-use value_objects::{NonEmptyText, RepositoryPath, RevisionId, VcsCommandOutput};
+use ports_outbound::{RepositoryError, RepositoryPort};
+use value_objects::{NonEmptyText, RepositoryOperationResult, RepositoryPath, RevisionId};
 
 use crate::GitCommandExecutor;
 
@@ -15,8 +15,11 @@ impl GitVcs {
         Self { executor }
     }
 
-    fn output_result(output: Output, description: String) -> Result<VcsCommandOutput, VcsError> {
-        let result = VcsCommandOutput::new(
+    fn output_result(
+        output: Output,
+        description: String,
+    ) -> Result<RepositoryOperationResult, RepositoryError> {
+        let result = RepositoryOperationResult::new(
             output.status.code(),
             String::from_utf8_lossy(&output.stdout).into_owned(),
             String::from_utf8_lossy(&output.stderr).into_owned(),
@@ -24,7 +27,7 @@ impl GitVcs {
 
         match output.status.success() {
             true => Ok(result),
-            false => Err(VcsError::Provider(format!(
+            false => Err(RepositoryError::Provider(format!(
                 "{description} failed with exit code {:?}: {}",
                 result.exit_code(),
                 result.stderr().trim()
@@ -36,19 +39,19 @@ impl GitVcs {
         &self,
         args: impl IntoIterator<Item = OsString>,
         description: String,
-    ) -> Result<VcsCommandOutput, VcsError> {
+    ) -> Result<RepositoryOperationResult, RepositoryError> {
         self.executor
             .execute(args)
             .and_then(|output| Self::output_result(output, description))
     }
 }
 
-impl VcsPort for GitVcs {
+impl RepositoryPort for GitVcs {
     fn clone_repository(
         &self,
         source: &NonEmptyText,
         destination: &RepositoryPath,
-    ) -> Result<VcsCommandOutput, VcsError> {
+    ) -> Result<RepositoryOperationResult, RepositoryError> {
         self.execute(
             [
                 OsString::from("clone"),
@@ -64,7 +67,7 @@ impl VcsPort for GitVcs {
         repository: &RepositoryPath,
         base: &RevisionId,
         head: &RevisionId,
-    ) -> Result<VcsCommandOutput, VcsError> {
+    ) -> Result<RepositoryOperationResult, RepositoryError> {
         self.execute(
             [
                 OsString::from("-C"),
@@ -85,7 +88,7 @@ impl VcsPort for GitVcs {
     fn pull_latest_commit(
         &self,
         repository: &RepositoryPath,
-    ) -> Result<VcsCommandOutput, VcsError> {
+    ) -> Result<RepositoryOperationResult, RepositoryError> {
         self.execute(
             [
                 OsString::from("-C"),

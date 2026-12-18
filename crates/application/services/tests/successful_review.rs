@@ -1,20 +1,25 @@
 mod tests {
     use ports_inbound::{ReviewPort, ReviewRequest};
-    use ports_outbound::{LlmError, LlmPort};
+    use ports_outbound::{ReviewModelError, ReviewModelPort};
     use services::ReviewService;
-    use value_objects::{LlmRequest, LlmResponse};
+    use value_objects::{ReviewModelRequest, ReviewModelResponse};
 
-    struct SuccessfulLlm;
+    struct SuccessfulReviewModel;
 
-    impl LlmPort for SuccessfulLlm {
-        fn request_completion(&self, _request: LlmRequest) -> Result<LlmResponse, LlmError> {
-            Ok(LlmResponse::text("No blocking findings.".to_owned()))
+    impl ReviewModelPort for SuccessfulReviewModel {
+        fn request_completion(
+            &self,
+            _request: ReviewModelRequest,
+        ) -> Result<ReviewModelResponse, ReviewModelError> {
+            Ok(ReviewModelResponse::text(
+                "No blocking findings.".to_owned(),
+            ))
         }
     }
 
     #[test]
-    fn returns_the_llm_review() {
-        let service = ReviewService::new(Box::new(SuccessfulLlm));
+    fn returns_the_review_model_review() {
+        let service = ReviewService::new(Box::new(SuccessfulReviewModel));
         let request = ReviewRequest::new(
             "gbrennon/demiurge".to_owned(),
             17,
@@ -24,7 +29,7 @@ mod tests {
 
         let response = service
             .execute(request)
-            .expect("successful LLM response should be returned");
+            .expect("successful review-model response should be returned");
 
         assert_eq!(response.content(), "No blocking findings.");
     }

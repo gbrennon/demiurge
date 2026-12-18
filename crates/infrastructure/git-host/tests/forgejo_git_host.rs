@@ -1,7 +1,7 @@
 mod tests {
     use aggregates::PullRequest;
     use git_host::{ForgejoGitHost, GitHostCredentialProvider};
-    use ports_outbound::{GitHostError, GitHostPort};
+    use ports_outbound::{PullRequestError, PullRequestPort};
     use std::sync::{Arc, Mutex};
     use std::thread::{self, JoinHandle};
     use tiny_http::{Response, Server};
@@ -10,11 +10,11 @@ mod tests {
     #[derive(Clone)]
     struct IntegrationFixture {
         calls: Arc<Mutex<Vec<String>>>,
-        result: Result<Option<String>, GitHostError>,
+        result: Result<Option<String>, PullRequestError>,
     }
 
     impl IntegrationFixture {
-        fn credential_provider(result: Result<Option<String>, GitHostError>) -> Self {
+        fn credential_provider(result: Result<Option<String>, PullRequestError>) -> Self {
             Self {
                 calls: Arc::new(Mutex::new(Vec::new())),
                 result,
@@ -54,7 +54,7 @@ mod tests {
     }
 
     impl GitHostCredentialProvider for IntegrationFixture {
-        fn token_for(&self, repository: &str) -> Result<Option<String>, GitHostError> {
+        fn token_for(&self, repository: &str) -> Result<Option<String>, PullRequestError> {
             self.calls
                 .lock()
                 .expect("calls lock")
@@ -85,7 +85,7 @@ mod tests {
 
     #[test]
     fn returns_provider_error_without_making_http_request() {
-        let provider = IntegrationFixture::credential_provider(Err(GitHostError::Provider(
+        let provider = IntegrationFixture::credential_provider(Err(PullRequestError::Provider(
             "credential lookup failed".to_owned(),
         )));
         let provider_handle = provider.clone();
@@ -98,7 +98,7 @@ mod tests {
 
         assert_eq!(
             error,
-            GitHostError::Provider("credential lookup failed".to_owned())
+            PullRequestError::Provider("credential lookup failed".to_owned())
         );
         assert_eq!(provider_handle.calls(), vec!["acme/demo"]);
     }
@@ -152,7 +152,7 @@ mod tests {
 
         assert_eq!(
             error,
-            GitHostError::Provider("Git host response omitted head.sha".to_owned())
+            PullRequestError::Provider("Git host response omitted head.sha".to_owned())
         );
     }
 }
