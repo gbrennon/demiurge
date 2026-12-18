@@ -21,7 +21,6 @@ impl SqliteCipher {
         Ok(Self { fernet })
     }
 
-    #[cfg(test)]
     pub fn encrypt(&self, plaintext: &str) -> Vec<u8> {
         self.fernet.encrypt(plaintext.as_bytes()).into_bytes()
     }

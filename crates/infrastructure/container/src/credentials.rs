@@ -37,6 +37,44 @@ impl EncryptedCredentialStore {
         })
     }
 
+    pub fn store(
+        &self,
+        provider_name: &str,
+        repository_name: Option<&str>,
+        credential: &str,
+    ) -> Result<(), CredentialError> {
+        let ciphertext = self.cipher.encrypt(credential);
+        let mut connection = self
+            .connection
+            .lock()
+            .map_err(|_| CredentialError::ConnectionPoisoned)?;
+
+        connection
+            .transaction(|connection| {
+                let base_query = credentials::git_host_credentials
+                    .filter(credentials::provider.eq(provider_name));
+                match repository_name {
+                    Some(repository_name) => diesel::delete(
+                        base_query
+                            .filter(credentials::repository.eq(Some(repository_name.to_owned()))),
+                    )
+                    .execute(connection)?,
+                    None => diesel::delete(base_query.filter(credentials::repository.is_null()))
+                        .execute(connection)?,
+                };
+
+                diesel::insert_into(credentials::git_host_credentials)
+                    .values((
+                        credentials::provider.eq(provider_name.to_owned()),
+                        credentials::repository.eq(repository_name.map(str::to_owned)),
+                        credentials::ciphertext.eq(ciphertext.clone()),
+                    ))
+                    .execute(connection)?;
+                Ok(())
+            })
+            .map_err(CredentialError::Database)
+    }
+
     pub fn get(
         &self,
         provider_name: &str,
@@ -253,6 +291,34 @@ mod tests {
                 .as_deref(),
             Some("token credential-token")
         );
+    }
+
+    #[test]
+    fn stores_encrypted_credential_and_round_trips() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = store_with_schema(&directory, KEY);
+
+        store
+            .store(PROVIDER, Some(REPOSITORY), TOKEN)
+            .expect("credential stores");
+
+        assert_eq!(
+            store
+                .get(PROVIDER, Some(REPOSITORY))
+                .expect("credential reads"),
+            Some(TOKEN.to_owned())
+        );
+
+        let mut connection = database_connection(&directory);
+        let ciphertext: Vec<u8> = credentials::git_host_credentials
+            .filter(credentials::provider.eq(PROVIDER))
+            .filter(credentials::repository.eq(Some(REPOSITORY.to_owned())))
+            .select(credentials::ciphertext)
+            .first(&mut connection)
+            .expect("ciphertext reads");
+
+        assert_ne!(ciphertext, TOKEN.as_bytes());
+        assert!(!String::from_utf8_lossy(&ciphertext).contains(TOKEN));
     }
 
     #[test]
