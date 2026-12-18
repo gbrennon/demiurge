@@ -513,7 +513,9 @@ rules:
     patterns:
       - pattern-either:
           - pattern-regex: '(?m)^[ \t]*impl(?:<[^{}\n]+>)?\s+ports_inbound::[A-Za-z_]\w*Port\b\s+for\b'
-          - pattern-regex: '(?ms)^[ \t]*use\s+ports[_-]inbound::([A-Za-z_]\w*Port)\s*;.*?\K^[ \t]*impl\s+\1\s+for\b'
+          - pattern-regex: '(?ms)^[ \t]*(?:pub\s+)?use\s+ports[_-]inbound::([A-Za-z_]\w*Port)\s*;.*?\K^[ \t]*impl\s+\1\s+for\b'
+          - pattern-regex: '(?ms)^[ \t]*(?:pub\s+)?use\s+ports[_-]inbound::\{[^}]*\b([A-Za-z_]\w*Port)(?!\s+as\b)[^}]*\};.*?\K^[ \t]*impl\s+\1\s+for\b'
+          - pattern-regex: '(?ms)^[ \t]*(?:pub\s+)?use\s+ports[_-]inbound\s+as\s+([A-Za-z_]\w*)\s*;.*?\K^[ \t]*impl\s+\1::[A-Za-z_]\w*Port\s+for\b'
           - patterns:
               - pattern: |
                   impl $ALIAS for $TYPE { ... }
@@ -761,7 +763,9 @@ rules:
         - "**/tests/**"
     patterns:
       - pattern-either:
-          - pattern-regex: '(?ms)^[ \t]*use\s+ports[_-]outbound::([A-Za-z_]\w*Port)\s*;.*?\K^[ \t]*impl\s+\1\s+for\b'
+          - pattern-regex: '(?ms)^[ \t]*(?:pub\s+)?use\s+ports[_-]outbound::([A-Za-z_]\w*Port)\s*;.*?\K^[ \t]*impl\s+\1\s+for\b'
+          - pattern-regex: '(?ms)^[ \t]*(?:pub\s+)?use\s+ports[_-]outbound::\{[^}]*\b([A-Za-z_]\w*Port)(?!\s+as\b)[^}]*\};.*?\K^[ \t]*impl\s+\1\s+for\b'
+          - pattern-regex: '(?ms)^[ \t]*(?:pub\s+)?use\s+ports[_-]outbound\s+as\s+([A-Za-z_]\w*)\s*;.*?\K^[ \t]*impl\s+\1::[A-Za-z_]\w*Port\s+for\b'
           - patterns:
               - pattern: |
                   impl $ALIAS for $TYPE { ... }
