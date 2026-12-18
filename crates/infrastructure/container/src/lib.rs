@@ -1,5 +1,6 @@
 mod container;
 mod errors;
+mod git_host_credentials;
 mod settings;
 
 pub use container::Container;

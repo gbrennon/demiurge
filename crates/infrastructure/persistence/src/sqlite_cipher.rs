@@ -10,11 +10,9 @@ pub struct SqliteCipher {
 
 impl SqliteCipher {
     pub fn new(key: &str) -> Result<Self, CredentialError> {
-        if key.is_empty() {
-            return Err(CredentialError::InvalidKey);
-        }
-
-        let digest = Sha256::digest(key.as_bytes());
+        let digest = (!key.is_empty())
+            .then(|| Sha256::digest(key.as_bytes()))
+            .ok_or(CredentialError::InvalidKey)?;
         let encoded_key = URL_SAFE.encode(digest);
         let fernet = Fernet::new(&encoded_key).ok_or(CredentialError::InvalidKey)?;
 
