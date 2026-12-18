@@ -1,0 +1,7 @@
+[package]
+name = "presentation-cli-fixture"
+version = "0.1.0"
+
+[dependencies]
+# ruleid: generic-related-presentation-no-infrastructure-dependency
+vcs = { path = "../../../infrastructure/vcs" }

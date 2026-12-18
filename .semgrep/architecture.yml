@@ -17,7 +17,7 @@ rules:
       include:
         - "/crates/domain/*/src/**"
     patterns:
-      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*(?:dtos|ports[_-]inbound|ports[_-]outbound|services|container|llm|git[_-]host|cli|daemon|tui|composition)\b'
+      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*(?:dtos|ports[_-]inbound|ports[_-]outbound|services|container|llm|git[_-]host|vcs|cli|daemon|tui|composition)\b'
 
   - id: rust-related-application-no-outward-dependencies
     languages:
@@ -37,7 +37,7 @@ rules:
       include:
         - "/crates/application/*/src/**"
     patterns:
-      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*(?:container|llm|git[_-]host|cli|daemon|tui|composition)\b'
+      - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*(?:container|llm|git[_-]host|vcs|cli|daemon|tui|composition)\b'
 
   - id: rust-related-infrastructure-no-presentation-dependency
     languages:
@@ -79,7 +79,7 @@ rules:
       exclude:
         - "/crates/presentation/composition/src/**"
     patterns:
-      - pattern-regex: '(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+(?:(?:crate|self|super)::)?(?:container|llm|git_host)\b'
+      - pattern-regex: '(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+(?:(?:crate|self|super)::)?(?:container|llm|git_host|vcs)\b'
 
   - id: rust-related-presentation-composition-no-unapproved-infrastructure-dependency
     languages:
@@ -99,7 +99,7 @@ rules:
       include:
         - "/crates/presentation/composition/src/**"
     patterns:
-      - pattern-regex: '(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+(?:(?:crate|self|super)::)?(?:container|llm|git_host)\b'
+      - pattern-regex: '(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+(?:(?:crate|self|super)::)?(?:container|llm|git_host|vcs)\b'
       - pattern-not-regex: '(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+(?:(?:crate|self|super)::)?container\b'
 
   - id: rust-related-presentation-no-concrete-application-dependency
@@ -162,7 +162,7 @@ rules:
       exclude:
         - "/crates/presentation/composition/Cargo.toml"
     patterns:
-      - pattern-regex: '(?m)^\s*(?:(?:"?(?:container|llm|git-host|git_host)"?\s*=)|(?:\[(?:[^\]\n]*\.)?"?(?:container|llm|git-host|git_host)"?\s*\]))'
+      - pattern-regex: '(?m)^\s*(?:(?:"?(?:container|llm|git-host|git_host|vcs)"?\s*=)|(?:\[(?:[^\]\n]*\.)?"?(?:container|llm|git-host|git_host|vcs)"?\s*\]))'
 
   - id: generic-related-presentation-composition-no-unapproved-infrastructure-dependency
     languages:
@@ -180,7 +180,7 @@ rules:
       include:
         - "/crates/presentation/composition/Cargo.toml"
     patterns:
-      - pattern-regex: '(?m)^\s*(?:(?:"?(?:container|llm|git-host|git_host)"?\s*=)|(?:\[(?:[^\]\n]*\.)?"?(?:container|llm|git-host|git_host)"?\s*\]))'
+      - pattern-regex: '(?m)^\s*(?:(?:"?(?:container|llm|git-host|git_host|vcs)"?\s*=)|(?:\[(?:[^\]\n]*\.)?"?(?:container|llm|git-host|git_host|vcs)"?\s*\]))'
       - pattern-not-regex: '(?m)^\s*(?:(?:"?container"?\s*=)|(?:\[(?:[^\]\n]*\.)?"?container"?\s*\]))'
 
   - id: rust-related-presentation-no-generic-assemble-method

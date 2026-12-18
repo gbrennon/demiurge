@@ -1,0 +1,9 @@
+[package]
+name = "presentation-composition-fixture"
+version = "0.1.0"
+
+[dependencies]
+# ok: generic-related-presentation-composition-no-unapproved-infrastructure-dependency
+container = { path = "../../../infrastructure/container" }
+# ruleid: generic-related-presentation-composition-no-unapproved-infrastructure-dependency
+vcs = { path = "../../../infrastructure/vcs" }
