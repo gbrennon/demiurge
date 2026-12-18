@@ -1,20 +1,25 @@
 mod tests {
     use ports_inbound::{ReviewApplicationError, ReviewPort, ReviewRequest};
-    use ports_outbound::{LlmError, LlmPort};
+    use ports_outbound::{ReviewModelError, ReviewModelPort};
     use services::ReviewService;
-    use value_objects::{LlmRequest, LlmResponse};
+    use value_objects::{ReviewModelRequest, ReviewModelResponse};
 
-    struct FailingLlm;
+    struct FailingReviewModel;
 
-    impl LlmPort for FailingLlm {
-        fn request_completion(&self, _request: LlmRequest) -> Result<LlmResponse, LlmError> {
-            Err(LlmError::Provider("provider unavailable".to_owned()))
+    impl ReviewModelPort for FailingReviewModel {
+        fn request_completion(
+            &self,
+            _request: ReviewModelRequest,
+        ) -> Result<ReviewModelResponse, ReviewModelError> {
+            Err(ReviewModelError::Provider(
+                "provider unavailable".to_owned(),
+            ))
         }
     }
 
     #[test]
-    fn preserves_llm_failures() {
-        let service = ReviewService::new(Box::new(FailingLlm));
+    fn preserves_review_model_failures() {
+        let service = ReviewService::new(Box::new(FailingReviewModel));
         let request = ReviewRequest::new(
             "gbrennon/demiurge".to_owned(),
             17,
@@ -24,11 +29,13 @@ mod tests {
 
         let error = service
             .execute(request)
-            .expect_err("LLM failure should be returned");
+            .expect_err("review model failure should be returned");
 
         assert_eq!(
             error,
-            ReviewApplicationError::Llm(LlmError::Provider("provider unavailable".to_owned()))
+            ReviewApplicationError::ReviewModel(ReviewModelError::Provider(
+                "provider unavailable".to_owned(),
+            ))
         );
     }
 }

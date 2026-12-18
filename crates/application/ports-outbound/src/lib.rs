@@ -1,9 +1,9 @@
 mod errors;
-mod git_host_port;
-mod llm_port;
-mod vcs_port;
+mod pull_request_port;
+mod repository_port;
+mod review_model_port;
 
-pub use errors::LlmError;
-pub use git_host_port::{GitHostError, GitHostPort};
-pub use llm_port::LlmPort;
-pub use vcs_port::{VcsError, VcsPort};
+pub use errors::ReviewModelError;
+pub use pull_request_port::{PullRequestError, PullRequestPort};
+pub use repository_port::{RepositoryError, RepositoryPort};
+pub use review_model_port::ReviewModelPort;

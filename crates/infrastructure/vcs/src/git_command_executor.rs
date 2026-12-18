@@ -2,7 +2,7 @@ use std::ffi::{OsStr, OsString};
 use std::io;
 use std::process::{Command, Output};
 
-use ports_outbound::VcsError;
+use ports_outbound::RepositoryError;
 
 pub trait GitTransport {
     fn execute(&self, git_binary: &OsStr, args: &[OsString]) -> io::Result<Output>;
@@ -45,11 +45,14 @@ impl GitCommandExecutor {
         }
     }
 
-    pub fn execute(&self, args: impl IntoIterator<Item = OsString>) -> Result<Output, VcsError> {
+    pub fn execute(
+        &self,
+        args: impl IntoIterator<Item = OsString>,
+    ) -> Result<Output, RepositoryError> {
         let args = args.into_iter().collect::<Vec<_>>();
         self.transport
             .execute(&self.git_binary, &args)
-            .map_err(|error| VcsError::Unavailable(error.to_string()))
+            .map_err(|error| RepositoryError::Unavailable(error.to_string()))
     }
 }
 

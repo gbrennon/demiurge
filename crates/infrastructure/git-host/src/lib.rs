@@ -1,7 +1,7 @@
-use ports_outbound::GitHostError;
+use ports_outbound::PullRequestError;
 
 pub trait GitHostCredentialProvider {
-    fn token_for(&self, repository: &str) -> Result<Option<String>, GitHostError>;
+    fn token_for(&self, repository: &str) -> Result<Option<String>, PullRequestError>;
 }
 
 mod forgejo_git_host;

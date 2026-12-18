@@ -16,12 +16,13 @@ fn preserves_candidate_discovery_request_payloads() {
 
 #[test]
 fn preserves_candidate_discovery_response_payload() {
-    let response =
-        DiscoverReviewCandidatesResponse::new(r#"[{"number":45,"head_sha":"abc123"}]"#.to_owned());
+    let response = DiscoverReviewCandidatesResponse::new(
+        r#"[{"number":45,"head_commit":"abc123"}]"#.to_owned(),
+    );
 
     assert_eq!(
         response.candidates_json(),
-        r#"[{"number":45,"head_sha":"abc123"}]"#
+        r#"[{"number":45,"head_commit":"abc123"}]"#
     );
 }
 

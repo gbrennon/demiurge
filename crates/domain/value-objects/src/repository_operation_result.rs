@@ -1,11 +1,11 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct VcsCommandOutput {
+pub struct RepositoryOperationResult {
     exit_code: Option<i32>,
     stdout: String,
     stderr: String,
 }
 
-impl VcsCommandOutput {
+impl RepositoryOperationResult {
     pub fn new(exit_code: Option<i32>, stdout: String, stderr: String) -> Self {
         Self {
             exit_code,

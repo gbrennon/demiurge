@@ -1,11 +1,11 @@
 mod tests {
     use llm::OpenAiCompatibleLlm;
-    use ports_outbound::{LlmError, LlmPort};
+    use ports_outbound::{ReviewModelError, ReviewModelPort};
     use serde_json::Value;
     use std::cell::RefCell;
     use std::thread::{self, JoinHandle};
     use tiny_http::{Response, Server};
-    use value_objects::LlmRequest;
+    use value_objects::ReviewModelRequest;
 
     struct IntegrationFixture;
 
@@ -39,7 +39,7 @@ mod tests {
         let adapter = OpenAiCompatibleLlm::new(endpoint, "test-model");
 
         let response = adapter
-            .request_completion(LlmRequest::new("prompt".to_owned(), None))
+            .request_completion(ReviewModelRequest::new("prompt".to_owned(), None))
             .expect("completion should parse");
         let request_body = server.join().expect("test server should finish");
         let request_json =
@@ -56,13 +56,13 @@ mod tests {
         let adapter = OpenAiCompatibleLlm::new(endpoint, "test-model");
 
         let error = adapter
-            .request_completion(LlmRequest::new("prompt".to_owned(), None))
+            .request_completion(ReviewModelRequest::new("prompt".to_owned(), None))
             .expect_err("missing choices should fail");
         server.join().expect("test server should finish");
 
         assert_eq!(
             error,
-            LlmError::Provider("LLM response contained no choices".to_owned())
+            ReviewModelError::Provider("LLM response contained no choices".to_owned())
         );
     }
 
@@ -74,7 +74,7 @@ mod tests {
         let adapter = OpenAiCompatibleLlm::new(endpoint, "test-model");
 
         adapter
-            .request_completion(LlmRequest::new(
+            .request_completion(ReviewModelRequest::new(
                 "prompt".to_owned(),
                 Some("partial".to_owned()),
             ))

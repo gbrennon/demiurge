@@ -1,19 +1,20 @@
 mod tests {
+    use aggregates::PullRequest;
     use git_host::{ForgejoGitHost, GitHostCredentialProvider};
-    use ports_outbound::{GitHostError, GitHostPort};
+    use ports_outbound::{PullRequestError, PullRequestPort};
     use std::sync::{Arc, Mutex};
     use std::thread::{self, JoinHandle};
     use tiny_http::{Response, Server};
-    use value_objects::{NonEmptyText, PullRequestId};
+    use value_objects::{BranchName, CommitSha, NonEmptyText, PullRequestId};
 
     #[derive(Clone)]
     struct IntegrationFixture {
         calls: Arc<Mutex<Vec<String>>>,
-        result: Result<Option<String>, GitHostError>,
+        result: Result<Option<String>, PullRequestError>,
     }
 
     impl IntegrationFixture {
-        fn credential_provider(result: Result<Option<String>, GitHostError>) -> Self {
+        fn credential_provider(result: Result<Option<String>, PullRequestError>) -> Self {
             Self {
                 calls: Arc::new(Mutex::new(Vec::new())),
                 result,
@@ -53,7 +54,7 @@ mod tests {
     }
 
     impl GitHostCredentialProvider for IntegrationFixture {
-        fn token_for(&self, repository: &str) -> Result<Option<String>, GitHostError> {
+        fn token_for(&self, repository: &str) -> Result<Option<String>, PullRequestError> {
             self.calls
                 .lock()
                 .expect("calls lock")
@@ -65,7 +66,7 @@ mod tests {
     #[test]
     fn resolves_repository_token_and_sends_authorization_header() {
         let (endpoint, server) = IntegrationFixture::response_server(
-            r#"{"number":7,"title":"Improve review","body":"Details","html_url":"https://codeberg.org/acme/demo/pulls/7","head":{"sha":"abc123"}}"#,
+            r#"{"number":7,"title":"Improve review","head":{"sha":"abc123","ref":"feature/reviews"},"base":{"ref":"main"}}"#,
         );
         let provider = IntegrationFixture::credential_provider(Ok(Some("secret-token".to_owned())));
         let provider_handle = provider.clone();
@@ -84,7 +85,7 @@ mod tests {
 
     #[test]
     fn returns_provider_error_without_making_http_request() {
-        let provider = IntegrationFixture::credential_provider(Err(GitHostError::Provider(
+        let provider = IntegrationFixture::credential_provider(Err(PullRequestError::Provider(
             "credential lookup failed".to_owned(),
         )));
         let provider_handle = provider.clone();
@@ -97,7 +98,7 @@ mod tests {
 
         assert_eq!(
             error,
-            GitHostError::Provider("credential lookup failed".to_owned())
+            PullRequestError::Provider("credential lookup failed".to_owned())
         );
         assert_eq!(provider_handle.calls(), vec!["acme/demo"]);
     }
@@ -105,7 +106,7 @@ mod tests {
     #[test]
     fn fetches_pull_request_without_authorization_when_provider_has_no_token() {
         let (endpoint, server) = IntegrationFixture::response_server(
-            r#"{"number":7,"title":"Improve review","body":"Details","html_url":"https://codeberg.org/acme/demo/pulls/7","head":{"sha":"abc123"}}"#,
+            r#"{"number":7,"title":"Improve review","head":{"sha":"abc123","ref":"feature/reviews"},"base":{"ref":"main"}}"#,
         );
         let provider = IntegrationFixture::credential_provider(Ok(None));
         let provider_handle = provider.clone();
@@ -120,16 +121,22 @@ mod tests {
         assert_eq!(provider_handle.calls(), vec!["acme/demo"]);
         assert_eq!(path, "/api/v1/repos/acme/demo/pulls/7");
         assert_eq!(authorization, None);
-        assert_eq!(pull_request.number(), 7);
-        assert_eq!(pull_request.title(), "Improve review");
-        assert_eq!(pull_request.body(), Some("Details"));
-        assert_eq!(pull_request.head_sha(), "abc123");
+        assert_eq!(
+            pull_request,
+            PullRequest::new(
+                PullRequestId::new("7").expect("valid pull request"),
+                NonEmptyText::new("Improve review").expect("valid title"),
+                BranchName::new("feature/reviews").expect("valid source branch"),
+                BranchName::new("main").expect("valid target branch"),
+                CommitSha::new("abc123").expect("valid commit"),
+            )
+        );
     }
 
     #[test]
     fn rejects_pull_request_without_head_sha() {
         let (endpoint, server) = IntegrationFixture::response_server(
-            r#"{"number":7,"title":"Improve review","html_url":"https://codeberg.org/acme/demo/pulls/7"}"#,
+            r#"{"number":7,"title":"Improve review","head":{"ref":"feature/reviews"},"base":{"ref":"main"}}"#,
         );
         let adapter = ForgejoGitHost::new(
             endpoint,
@@ -145,7 +152,7 @@ mod tests {
 
         assert_eq!(
             error,
-            GitHostError::Provider("Git host response omitted head.sha".to_owned())
+            PullRequestError::Provider("Git host response omitted head.sha".to_owned())
         );
     }
 }
