@@ -50,17 +50,29 @@ impl EncryptedCredentialStore {
 
         connection
             .transaction(|connection| {
-                let base_query = credentials::git_host_credentials
-                    .filter(credentials::provider.eq(provider_name));
-                match repository_name {
-                    Some(repository_name) => diesel::delete(
-                        base_query
-                            .filter(credentials::repository.eq(Some(repository_name.to_owned()))),
-                    )
-                    .execute(connection)?,
-                    None => diesel::delete(base_query.filter(credentials::repository.is_null()))
-                        .execute(connection)?,
-                };
+                repository_name
+                    .map(|repository_name| {
+                        diesel::delete(
+                            credentials::git_host_credentials
+                                .filter(credentials::provider.eq(provider_name))
+                                .filter(
+                                    credentials::repository.eq(Some(repository_name.to_owned())),
+                                ),
+                        )
+                        .execute(connection)
+                    })
+                    .transpose()?
+                    .map_or_else(
+                        || {
+                            diesel::delete(
+                                credentials::git_host_credentials
+                                    .filter(credentials::provider.eq(provider_name))
+                                    .filter(credentials::repository.is_null()),
+                            )
+                            .execute(connection)
+                        },
+                        Ok,
+                    )?;
 
                 diesel::insert_into(credentials::git_host_credentials)
                     .values((
@@ -84,19 +96,19 @@ impl EncryptedCredentialStore {
                 .connection
                 .lock()
                 .map_err(|_| CredentialError::ConnectionPoisoned)?;
-            match repository_name {
-                Some(repository_name) => {
-                    match Self::find_exact(&mut connection, provider_name, repository_name)
-                        .map_err(CredentialError::Database)?
-                    {
-                        Some(ciphertext) => Some(ciphertext),
-                        None => Self::find_global(&mut connection, provider_name)
-                            .map_err(CredentialError::Database)?,
-                    }
-                }
-                None => Self::find_global(&mut connection, provider_name)
-                    .map_err(CredentialError::Database)?,
-            }
+            let exact_ciphertext = repository_name
+                .map(|repository_name| {
+                    Self::find_exact(&mut connection, provider_name, repository_name)
+                })
+                .transpose()
+                .map_err(CredentialError::Database)?
+                .flatten();
+            exact_ciphertext
+                .map_or_else(
+                    || Self::find_global(&mut connection, provider_name),
+                    |ciphertext| Ok(Some(ciphertext)),
+                )
+                .map_err(CredentialError::Database)?
         };
 
         ciphertext
