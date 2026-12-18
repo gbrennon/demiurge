@@ -1,6 +1,7 @@
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use git_host::{ForgejoGitHost, GitHostCredentialProvider};
 use llm::OpenAiCompatibleLlm;
@@ -18,8 +19,7 @@ const HOME_ENV: &str = "HOME";
 
 pub struct Container {
     settings: Settings,
-    credentials_path: PathBuf,
-    encryption_key: String,
+    credentials: Arc<EncryptedCredentialStore>,
 }
 
 impl Container {
@@ -33,13 +33,14 @@ impl Container {
         if let Some(parent) = credentials_path.parent() {
             fs::create_dir_all(parent).map_err(ContainerError::CredentialDirectory)?;
         }
-        EncryptedCredentialStore::open(&credentials_path, &encryption_key)
-            .map_err(ContainerError::Credential)?;
+        let credentials = Arc::new(
+            EncryptedCredentialStore::open(&credentials_path, &encryption_key)
+                .map_err(ContainerError::Credential)?,
+        );
 
         Ok(Self {
             settings,
-            credentials_path,
-            encryption_key,
+            credentials,
         })
     }
 
@@ -53,10 +54,7 @@ impl Container {
     pub fn provide_git_host(&self) -> Box<dyn PullRequestPort> {
         Box::new(ForgejoGitHost::new(
             self.settings.git_host_endpoint().to_owned(),
-            Box::new(Credentials {
-                path: self.credentials_path.clone(),
-                key: self.encryption_key.clone(),
-            }),
+            Box::new(Credentials(Arc::clone(&self.credentials))),
         ))
     }
 
@@ -66,6 +64,17 @@ impl Container {
 
     pub fn provide_review_service(&self) -> ReviewService {
         ReviewService::new(self.provide_llm())
+    }
+
+    pub fn store_credential(
+        &self,
+        provider: &str,
+        repository: Option<&str>,
+        credential: &str,
+    ) -> Result<(), ContainerError> {
+        self.credentials
+            .store(provider, repository, credential)
+            .map_err(ContainerError::Credential)
     }
 }
 
@@ -82,15 +91,10 @@ fn credentials_path() -> Result<PathBuf, ContainerError> {
     Ok(config_home.join("demiurge").join("credentials.sqlite3"))
 }
 
-struct Credentials {
-    path: PathBuf,
-    key: String,
-}
+struct Credentials(Arc<EncryptedCredentialStore>);
 
 impl GitHostCredentialProvider for Credentials {
     fn token_for(&self, repository: &str) -> Result<Option<String>, PullRequestError> {
-        let store = EncryptedCredentialStore::open(&self.path, &self.key)
-            .map_err(|error| PullRequestError::Provider(error.to_string()))?;
-        store.token_for(repository)
+        self.0.token_for(repository)
     }
 }
