@@ -1,15 +1,17 @@
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use git_host::{ForgejoGitHost, GitHostCredentialProvider};
+use git_host::ForgejoGitHost;
 use llm::OpenAiCompatibleLlm;
-use ports_outbound::{PullRequestError, PullRequestPort, RepositoryPort, ReviewModelPort};
+use persistence::EncryptedCredentialStore;
+use ports_outbound::{PullRequestPort, RepositoryPort, ReviewModelPort};
 use services::ReviewService;
 use vcs::{GitCommandExecutor, GitVcs};
 
-use crate::credentials::EncryptedCredentialStore;
 use crate::errors::ContainerError;
+use crate::git_host_credentials::GitHostCredentials;
 use crate::settings::Settings;
 
 const ENCRYPTION_KEY_ENV: &str = "DEMIURGE_ENCRYPTION_KEY";
@@ -18,8 +20,7 @@ const HOME_ENV: &str = "HOME";
 
 pub struct Container {
     settings: Settings,
-    credentials_path: PathBuf,
-    encryption_key: String,
+    credentials: Arc<EncryptedCredentialStore>,
 }
 
 impl Container {
@@ -29,17 +30,20 @@ impl Container {
             .ok()
             .filter(|key| !key.is_empty())
             .ok_or(ContainerError::MissingEncryptionKey)?;
-        let credentials_path = credentials_path()?;
-        if let Some(parent) = credentials_path.parent() {
-            fs::create_dir_all(parent).map_err(ContainerError::CredentialDirectory)?;
-        }
-        EncryptedCredentialStore::open(&credentials_path, &encryption_key)
-            .map_err(ContainerError::Credential)?;
+        let credentials_path = Self::credentials_path()?;
+        credentials_path
+            .parent()
+            .map(fs::create_dir_all)
+            .transpose()
+            .map_err(ContainerError::CredentialDirectory)?;
+        let credentials = Arc::new(
+            EncryptedCredentialStore::open(&credentials_path, &encryption_key)
+                .map_err(ContainerError::Credential)?,
+        );
 
         Ok(Self {
             settings,
-            credentials_path,
-            encryption_key,
+            credentials,
         })
     }
 
@@ -53,10 +57,7 @@ impl Container {
     pub fn provide_git_host(&self) -> Box<dyn PullRequestPort> {
         Box::new(ForgejoGitHost::new(
             self.settings.git_host_endpoint().to_owned(),
-            Box::new(Credentials {
-                path: self.credentials_path.clone(),
-                key: self.encryption_key.clone(),
-            }),
+            Box::new(GitHostCredentials::new(Arc::clone(&self.credentials))),
         ))
     }
 
@@ -67,30 +68,21 @@ impl Container {
     pub fn provide_review_service(&self) -> ReviewService {
         ReviewService::new(self.provide_llm())
     }
-}
 
-fn credentials_path() -> Result<PathBuf, ContainerError> {
-    let config_home = env::var_os(XDG_CONFIG_HOME_ENV)
-        .filter(|path| !path.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| {
-            env::var_os(HOME_ENV)
-                .filter(|path| !path.is_empty())
-                .map(|path| PathBuf::from(path).join(".config"))
-        })
-        .ok_or(ContainerError::HomeDirectoryUnavailable)?;
-    Ok(config_home.join("demiurge").join("credentials.sqlite3"))
-}
+    pub fn provide_credential_store(&self) -> Arc<EncryptedCredentialStore> {
+        Arc::clone(&self.credentials)
+    }
 
-struct Credentials {
-    path: PathBuf,
-    key: String,
-}
-
-impl GitHostCredentialProvider for Credentials {
-    fn token_for(&self, repository: &str) -> Result<Option<String>, PullRequestError> {
-        let store = EncryptedCredentialStore::open(&self.path, &self.key)
-            .map_err(|error| PullRequestError::Provider(error.to_string()))?;
-        store.token_for(repository)
+    fn credentials_path() -> Result<PathBuf, ContainerError> {
+        let config_home = env::var_os(XDG_CONFIG_HOME_ENV)
+            .filter(|path| !path.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| {
+                env::var_os(HOME_ENV)
+                    .filter(|path| !path.is_empty())
+                    .map(|path| PathBuf::from(path).join(".config"))
+            })
+            .ok_or(ContainerError::HomeDirectoryUnavailable)?;
+        Ok(config_home.join("demiurge").join("credentials.sqlite3"))
     }
 }

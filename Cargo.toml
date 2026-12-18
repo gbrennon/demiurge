@@ -15,6 +15,7 @@ members = [
     "crates/application/ports-outbound",
     "crates/application/services",
     "crates/infrastructure/container",
+    "crates/infrastructure/persistence",
     "crates/infrastructure/llm",
     "crates/infrastructure/git-host",
     "crates/infrastructure/vcs",
