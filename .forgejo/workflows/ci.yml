@@ -43,7 +43,7 @@ jobs:
 
   lint:
     name: Lint
-    runs-on: codeberg-tiny
+    runs-on: codeberg-medium
     needs: [validate]
     steps:
       - name: Check out repository
