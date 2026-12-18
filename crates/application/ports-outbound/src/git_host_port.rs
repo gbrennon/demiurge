@@ -1,4 +1,4 @@
-use entities::GitPullRequest;
+use aggregates::PullRequest;
 use value_objects::{NonEmptyText, PullRequestId};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -13,5 +13,5 @@ pub trait GitHostPort {
         owner: &NonEmptyText,
         repository: &NonEmptyText,
         number: &PullRequestId,
-    ) -> Result<GitPullRequest, GitHostError>;
+    ) -> Result<PullRequest, GitHostError>;
 }

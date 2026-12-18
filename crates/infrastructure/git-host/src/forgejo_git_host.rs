@@ -7,10 +7,10 @@
 //! secret values in its construction configuration.
 
 use crate::GitHostCredentialProvider;
-use entities::GitPullRequest;
+use aggregates::PullRequest;
 use ports_outbound::{GitHostError, GitHostPort};
 use serde_json::Value;
-use value_objects::{NonEmptyText, PullRequestId};
+use value_objects::{BranchName, CommitSha, NonEmptyText, PullRequestId};
 
 const PULL_REQUESTS_PATH: &str = "/api/v1/repos";
 
@@ -62,7 +62,7 @@ impl GitHostPort for ForgejoGitHost {
         owner: &NonEmptyText,
         repository: &NonEmptyText,
         number: &PullRequestId,
-    ) -> Result<GitPullRequest, GitHostError> {
+    ) -> Result<PullRequest, GitHostError> {
         let url = self.pull_request_url(owner, repository, number);
         let repository = format!("{}/{}", owner.as_str(), repository.as_str());
         let token = self.credentials.token_for(&repository)?;
@@ -80,18 +80,39 @@ impl GitHostPort for ForgejoGitHost {
     }
 }
 
-fn parse_pull_request(body: &Value) -> Result<GitPullRequest, GitHostError> {
+fn parse_pull_request(body: &Value) -> Result<PullRequest, GitHostError> {
     let number = required_number(body, "number")?;
-    let title = required_string(body, "title")?;
-    let html_url = required_string(body, "html_url")?;
-    let head_sha = required_nested_string(body, "head", "sha")?;
+    let title = NonEmptyText::new(required_string(body, "title")?).map_err(|_| {
+        GitHostError::Provider("Git host response contained an invalid title".to_owned())
+    })?;
+    let source_branch =
+        BranchName::new(required_nested_string(body, "head", "ref")?).map_err(|_| {
+            GitHostError::Provider(
+                "Git host response contained an invalid source branch".to_owned(),
+            )
+        })?;
+    let target_branch =
+        BranchName::new(required_nested_string(body, "base", "ref")?).map_err(|_| {
+            GitHostError::Provider(
+                "Git host response contained an invalid target branch".to_owned(),
+            )
+        })?;
+    let head_commit =
+        CommitSha::new(required_nested_string(body, "head", "sha")?).map_err(|_| {
+            GitHostError::Provider("Git host response contained an invalid head commit".to_owned())
+        })?;
+    let id = PullRequestId::new(number.to_string()).map_err(|_| {
+        GitHostError::Provider(
+            "Git host response contained an invalid pull request number".to_owned(),
+        )
+    })?;
 
-    Ok(GitPullRequest::new(
-        number,
+    Ok(PullRequest::new(
+        id,
         title,
-        optional_string(body, "body"),
-        html_url,
-        head_sha,
+        source_branch,
+        target_branch,
+        head_commit,
     ))
 }
 
@@ -102,12 +123,10 @@ fn required_number(body: &Value, field: &str) -> Result<u64, GitHostError> {
 }
 
 fn required_string(body: &Value, field: &str) -> Result<String, GitHostError> {
-    optional_string(body, field)
+    body.get(field)
+        .and_then(Value::as_str)
+        .map(str::to_owned)
         .ok_or_else(|| GitHostError::Provider(format!("Git host response omitted {field}")))
-}
-
-fn optional_string(body: &Value, field: &str) -> Option<String> {
-    body.get(field).and_then(Value::as_str).map(str::to_owned)
 }
 
 fn required_nested_string(

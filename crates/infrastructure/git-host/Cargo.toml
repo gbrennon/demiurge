@@ -8,7 +8,7 @@ license = "MIT OR Apache-2.0"
 path = "src/lib.rs"
 
 [dependencies]
-entities = { path = "../../domain/entities" }
+aggregates = { path = "../../domain/aggregates" }
 ports-outbound = { path = "../../application/ports-outbound" }
 value-objects = { path = "../../domain/value-objects" }
 serde_json = "1"

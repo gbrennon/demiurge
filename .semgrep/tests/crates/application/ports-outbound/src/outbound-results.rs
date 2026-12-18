@@ -10,7 +10,7 @@ pub trait DomainLlmPort {
 
 pub trait DomainValuePort {
     // ok: rust-related-outbound-port-results-use-domain-types
-    fn value(&self, request: LlmRequest) -> Result<NonEmptyText, LlmError>;
+    fn value(&self, request: LlmRequest) -> Result<PullRequest, LlmError>;
 }
 
 pub struct CustomSuccess;

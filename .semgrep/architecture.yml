@@ -708,13 +708,13 @@ rules:
         - "**/tests/**"
     patterns:
       - pattern-either:
-          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w*\s*(?:<[^>{}]*>)?\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?!&)(?!(?:(?:entities|value_objects|value-objects)::)?(?:Option|Vec|Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|GitPullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|VcsCommandOutput)\b)[A-Za-z_]\w*'
-          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w*\s*(?:<[^>{}]*>)?\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*&\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|GitPullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|VcsCommandOutput)\b)[A-Za-z_]\w*'
-          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w*\s*(?:<[^>{}]*>)?\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?:Option|Vec)\s*<\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|GitPullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|VcsCommandOutput)\b)[A-Za-z_]\w*'
-          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w+\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?:Option|Vec)\s*<\s*(?:Option|Vec)\s*<\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|GitPullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|VcsCommandOutput)\b)[A-Za-z_]\w*'
+          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w*\s*(?:<[^>{}]*>)?\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?!&)(?!(?:(?:entities|value_objects|value-objects)::)?(?:Option|Vec|Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|PullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|VcsCommandOutput)\b)[A-Za-z_]\w*'
+          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w*\s*(?:<[^>{}]*>)?\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*&\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|PullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|VcsCommandOutput)\b)[A-Za-z_]\w*'
+          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w*\s*(?:<[^>{}]*>)?\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?:Option|Vec)\s*<\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|PullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|VcsCommandOutput)\b)[A-Za-z_]\w*'
+          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w+\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?:Option|Vec)\s*<\s*(?:Option|Vec)\s*<\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|PullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|VcsCommandOutput)\b)[A-Za-z_]\w*'
           - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w+\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?:Option|Vec)\s*<\s*[\[(]'
           - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w+\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*&\s*\['
-          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w+\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?!&)(?!(?:(?:entities|value_objects|value-objects)::)?(?:Option|Vec|Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|GitPullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|VcsCommandOutput)\b)[\[(]'
+          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w+\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?!&)(?!(?:(?:entities|value_objects|value-objects)::)?(?:Option|Vec|Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|PullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|VcsCommandOutput)\b)[\[(]'
 
   - id: rust-related-outbound-port-results-use-domain-types
     languages:
@@ -727,7 +727,7 @@ rules:
       confidence: HIGH
       scope: conventional-hexagonal
       policy: opt-in
-      rationale: Outbound port results must resolve to exported domain value-object or entity types.
+      rationale: Outbound port results must resolve to exported domain value-object, entity, or aggregate types.
       references:
         - https://doc.rust-lang.org/std/result/enum.Result.html
     paths:
@@ -738,7 +738,7 @@ rules:
     patterns:
       - pattern-either:
           - pattern-regex: '(?ms)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+\w+\s*(?:<[^>{}]*>)?\s*\([^)]*\)\s*->\s*(?!Result\s*<)[A-Za-z_][^;{]*(?:;|\{)'
-          - pattern-regex: '(?ms)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+\w+\s*(?:<[^>{}]*>)?\s*\([^)]*\)\s*->\s*Result\s*<\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|GitPullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|VcsCommandOutput)\b)[^,>]+\s*,'
+          - pattern-regex: '(?ms)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+\w+\s*(?:<[^>{}]*>)?\s*\([^)]*\)\s*->\s*Result\s*<\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|PullRequest|LlmRequest|LlmResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|VcsCommandOutput)\b)[^,>]+\s*,'
 
   - id: rust-related-outbound-ports-implemented-only-in-infrastructure
     languages:
