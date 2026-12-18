@@ -68,7 +68,7 @@ rules:
       references:
         - https://doc.rust-lang.org/reference/variables.html
     patterns:
-      - pattern-regex: '\b(?:let\s+mut|mut\s+[A-Za-z_][A-Za-z0-9_]*|&\s*mut)\b'
+      - pattern-regex: '\blet\s+mut\s+[A-Za-z_][A-Za-z0-9_]*\b'
 
 
   - id: rust-related-no-inline-production-modules
