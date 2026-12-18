@@ -4,8 +4,6 @@ use std::sync::Mutex;
 use diesel::prelude::*;
 use diesel::sqlite::SqliteConnection;
 use diesel_migrations::{EmbeddedMigrations, MigrationHarness, embed_migrations};
-use git_host::GitHostCredentialProvider;
-use ports_outbound::PullRequestError;
 
 use crate::credentials_schema::git_host_credentials::dsl as credentials;
 use crate::errors::CredentialError;
@@ -131,25 +129,13 @@ impl EncryptedCredentialStore {
     }
 }
 
-impl GitHostCredentialProvider for EncryptedCredentialStore {
-    fn token_for(&self, repository: &str) -> Result<Option<String>, PullRequestError> {
-        self.get("forgejo", Some(repository))
-            .map_err(|error| PullRequestError::Provider(error.to_string()))
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use std::thread;
-
     use diesel::connection::SimpleConnection;
     use diesel::prelude::*;
     use diesel::sqlite::SqliteConnection;
     use diesel_migrations::MigrationHarness;
-    use git_host::ForgejoGitHost;
-    use ports_outbound::PullRequestPort;
     use tempfile::TempDir;
-    use tiny_http::{Response, Server};
 
     use super::{EncryptedCredentialStore, MIGRATIONS};
     use crate::credentials_schema::git_host_credentials::dsl as credentials;
@@ -252,47 +238,6 @@ mod tests {
             .execute(&mut connection)
             .expect("credential inserts");
     }
-    #[test]
-    fn sends_stored_credential_as_forgejo_authorization_header() {
-        let directory = TempDir::new().expect("temporary directory");
-        let store = store_with_schema(&directory, KEY);
-        insert_credential(&directory, PROVIDER, None, KEY, TOKEN);
-
-        let server = Server::http("127.0.0.1:0").expect("bind test server");
-        let endpoint = format!("http://{}", server.server_addr());
-        let server_thread = thread::spawn(move || {
-            let request = server.recv().expect("accept test request");
-            let authorization = request
-                .headers()
-                .iter()
-                .find(|header| header.field.equiv("Authorization"))
-                .map(|header| header.value.as_str().to_owned());
-            request
-                .respond(Response::from_string(
-                    r#"{"number":7,"title":"Improve review","head":{"sha":"abc123","ref":"feature/reviews"},"base":{"ref":"main"}}"#,
-                ))
-                .expect("write test response");
-            authorization
-        });
-        let adapter = ForgejoGitHost::new(endpoint, Box::new(store));
-
-        adapter
-            .fetch_pull_request(
-                &value_objects::NonEmptyText::new("acme").expect("valid owner"),
-                &value_objects::NonEmptyText::new("demo").expect("valid repository"),
-                &value_objects::PullRequestId::new("7").expect("valid pull request"),
-            )
-            .expect("pull request should parse");
-
-        assert_eq!(
-            server_thread
-                .join()
-                .expect("test server should finish")
-                .as_deref(),
-            Some("token credential-token")
-        );
-    }
-
     #[test]
     fn stores_encrypted_credential_and_round_trips() {
         let directory = TempDir::new().expect("temporary directory");
