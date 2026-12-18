@@ -1,8 +1,17 @@
+mod discover_review_candidates_port;
 mod errors;
+mod execute_review_port;
+mod plan_review_port;
 mod review_port;
 
-pub use dtos::{ReviewRequest, ReviewResponse};
+pub use discover_review_candidates_port::DiscoverReviewCandidatesPort;
+pub use dtos::{
+    DiscoverReviewCandidatesRequest, DiscoverReviewCandidatesResponse, ExecuteReviewRequest,
+    ExecuteReviewResponse, PlanReviewRequest, PlanReviewResponse, ReviewRequest, ReviewResponse,
+};
 pub use errors::ReviewApplicationError;
+pub use execute_review_port::ExecuteReviewPort;
+pub use plan_review_port::PlanReviewPort;
 pub use review_port::ReviewPort;
 
 pub fn execute_review(
