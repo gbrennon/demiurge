@@ -11,16 +11,8 @@ pub struct GitVcs {
 }
 
 impl GitVcs {
-    pub fn new() -> Self {
-        Self::with_executor(GitCommandExecutor::new())
-    }
-
-    pub fn with_executor(executor: GitCommandExecutor) -> Self {
+    pub fn new(executor: GitCommandExecutor) -> Self {
         Self { executor }
-    }
-
-    pub fn with_git_binary(binary: impl Into<OsString>) -> Self {
-        Self::with_executor(GitCommandExecutor::with_git_binary(binary))
     }
 
     fn output_result(output: Output, description: String) -> Result<VcsCommandOutput, VcsError> {
@@ -30,14 +22,13 @@ impl GitVcs {
             String::from_utf8_lossy(&output.stderr).into_owned(),
         );
 
-        if output.status.success() {
-            Ok(result)
-        } else {
-            Err(VcsError::Provider(format!(
+        match output.status.success() {
+            true => Ok(result),
+            false => Err(VcsError::Provider(format!(
                 "{description} failed with exit code {:?}: {}",
                 result.exit_code(),
                 result.stderr().trim()
-            )))
+            ))),
         }
     }
 
@@ -49,12 +40,6 @@ impl GitVcs {
         self.executor
             .execute(args)
             .and_then(|output| Self::output_result(output, description))
-    }
-}
-
-impl Default for GitVcs {
-    fn default() -> Self {
-        Self::new()
     }
 }
 
