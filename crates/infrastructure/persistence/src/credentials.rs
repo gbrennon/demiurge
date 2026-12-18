@@ -41,6 +41,7 @@ impl EncryptedCredentialStore {
         repository_name: Option<&str>,
         credential: &str,
     ) -> Result<(), CredentialError> {
+        let repository_name = repository_name.filter(|repository| !repository.is_empty());
         let ciphertext = self.cipher.encrypt(credential);
         let mut connection = self
             .connection
@@ -264,6 +265,23 @@ mod tests {
 
         assert_ne!(ciphertext, TOKEN.as_bytes());
         assert!(!String::from_utf8_lossy(&ciphertext).contains(TOKEN));
+    }
+
+    #[test]
+    fn normalizes_empty_repository_scope_when_storing() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = store_with_schema(&directory, KEY);
+
+        store
+            .store(PROVIDER, Some(""), TOKEN)
+            .expect("global credential stores");
+
+        assert_eq!(
+            store
+                .get(PROVIDER, Some(REPOSITORY))
+                .expect("credential reads"),
+            Some(TOKEN.to_owned())
+        );
     }
 
     #[test]
