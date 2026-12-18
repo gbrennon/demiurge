@@ -60,7 +60,7 @@ fn clones_a_repository_into_the_destination() {
     let destination_path = RepositoryPath::new(destination.to_string_lossy().into_owned())
         .expect("destination path should be valid");
 
-    let output = GitVcs::with_executor(GitCommandExecutor::new())
+    let output = GitVcs::new(GitCommandExecutor::new())
         .clone_repository(&text(&source.to_string_lossy()), &destination_path)
         .expect("clone should succeed");
 
@@ -81,7 +81,7 @@ fn shows_differences_between_revisions() {
     run_git(&repository, &["commit", "-m", "update"]);
     let head = git_revision(&repository, "HEAD");
 
-    let output = GitVcs::new()
+    let output = GitVcs::new(GitCommandExecutor::new())
         .show_differences(&repository_path, &base, &head)
         .expect("diff should succeed");
 
@@ -96,7 +96,7 @@ fn pulls_the_latest_commit_with_fast_forward_only() {
     let destination = destination_directory.path().join("clone");
     let destination_path = RepositoryPath::new(destination.to_string_lossy().into_owned())
         .expect("destination path should be valid");
-    GitVcs::new()
+    GitVcs::new(GitCommandExecutor::new())
         .clone_repository(&text(&source.to_string_lossy()), &destination_path)
         .expect("clone should succeed");
 
@@ -105,7 +105,7 @@ fn pulls_the_latest_commit_with_fast_forward_only() {
     run_git(&source, &["add", "README.md"]);
     run_git(&source, &["commit", "-m", "latest"]);
 
-    let output = GitVcs::new()
+    let output = GitVcs::new(GitCommandExecutor::new())
         .pull_latest_commit(&destination_path)
         .expect("pull should succeed");
 
