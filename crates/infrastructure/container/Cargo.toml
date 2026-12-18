@@ -14,8 +14,10 @@ llm = { path = "../llm" }
 vcs = { path = "../vcs" }
 ports-outbound = { path = "../../application/ports-outbound" }
 services = { path = "../../application/services" }
+diesel = { version = "2.2", features = ["sqlite"] }
+diesel_migrations = "2.2"
 fernet = "0.2"
-rusqlite = { version = "0.32", features = ["bundled"] }
+libsqlite3-sys = { version = "0.30", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 sha2 = "0.10"
 thiserror = "2"

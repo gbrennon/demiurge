@@ -1,107 +1,65 @@
 use std::path::Path;
+use std::sync::Mutex;
 
+use diesel::prelude::*;
+use diesel::sqlite::SqliteConnection;
+use diesel_migrations::{EmbeddedMigrations, MigrationHarness, embed_migrations};
 use git_host::GitHostCredentialProvider;
 use ports_outbound::PullRequestError;
-use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::credentials_schema::git_host_credentials::dsl as credentials;
 use crate::errors::CredentialError;
 use crate::sqlite_cipher::SqliteCipher;
-const CREATE_CREDENTIALS_TABLE: &str = "\
-    CREATE TABLE IF NOT EXISTS git_host_credentials (\
-        provider TEXT NOT NULL,\
-        repository TEXT,\
-        ciphertext BLOB NOT NULL,\
-        PRIMARY KEY (provider, repository)\
-    )\
-";
-const CREATE_GLOBAL_CREDENTIAL_INDEX: &str = "\
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_git_host_credentials_provider_global_unique \
-    ON git_host_credentials(provider) \
-    WHERE repository IS NULL OR repository = ''\
-";
+
+pub const MIGRATIONS: EmbeddedMigrations = embed_migrations!("./migrations");
 
 pub struct EncryptedCredentialStore {
-    connection: Connection,
+    connection: Mutex<SqliteConnection>,
     cipher: SqliteCipher,
 }
 
 impl EncryptedCredentialStore {
     pub fn open<P: AsRef<Path>>(path: P, key: &str) -> Result<Self, CredentialError> {
         let cipher = SqliteCipher::new(key)?;
-        let connection = Connection::open(path).map_err(CredentialError::Database)?;
+        let database_path = path
+            .as_ref()
+            .to_str()
+            .ok_or(CredentialError::InvalidDatabasePath)?;
+        let mut connection =
+            SqliteConnection::establish(database_path).map_err(CredentialError::Connection)?;
         connection
-            .execute(CREATE_CREDENTIALS_TABLE, [])
-            .map_err(CredentialError::Database)?;
-        Self::normalize_global_scopes(&connection)?;
+            .run_pending_migrations(MIGRATIONS)
+            .map_err(CredentialError::Migration)?;
 
-        Ok(Self { connection, cipher })
-    }
-
-    fn normalize_global_scopes(connection: &Connection) -> Result<(), CredentialError> {
-        let transaction = connection
-            .unchecked_transaction()
-            .map_err(CredentialError::Database)?;
-        transaction
-            .execute(
-                "DELETE FROM git_host_credentials \
-                 WHERE repository IS NULL \
-                   AND rowid NOT IN (\
-                       SELECT MIN(rowid) \
-                       FROM git_host_credentials \
-                       WHERE repository IS NULL \
-                       GROUP BY provider\
-                   )",
-                [],
-            )
-            .map_err(CredentialError::Database)?;
-        transaction
-            .execute(
-                "DELETE FROM git_host_credentials \
-                 WHERE repository = '' \
-                   AND EXISTS (\
-                       SELECT 1 FROM git_host_credentials AS canonical \
-                       WHERE canonical.provider = git_host_credentials.provider \
-                         AND canonical.repository IS NULL\
-                   )",
-                [],
-            )
-            .map_err(CredentialError::Database)?;
-        transaction
-            .execute(
-                "UPDATE git_host_credentials SET repository = NULL WHERE repository = ''",
-                [],
-            )
-            .map_err(CredentialError::Database)?;
-        transaction
-            .execute(
-                "DROP INDEX IF EXISTS idx_git_host_credentials_provider_global_unique",
-                [],
-            )
-            .map_err(CredentialError::Database)?;
-        transaction
-            .execute(CREATE_GLOBAL_CREDENTIAL_INDEX, [])
-            .map_err(CredentialError::Database)?;
-        transaction.commit().map_err(CredentialError::Database)
+        Ok(Self {
+            connection: Mutex::new(connection),
+            cipher,
+        })
     }
 
     pub fn get(
         &self,
-        provider: &str,
-        repository: Option<&str>,
+        provider_name: &str,
+        repository_name: Option<&str>,
     ) -> Result<Option<String>, CredentialError> {
-        let ciphertext = match repository {
-            Some(repository) => match self
-                .find_exact(provider, repository)
-                .map_err(CredentialError::Database)?
-            {
-                Some(ciphertext) => Some(ciphertext),
-                None => self
-                    .find_global(provider)
+        let ciphertext = {
+            let mut connection = self
+                .connection
+                .lock()
+                .map_err(|_| CredentialError::ConnectionPoisoned)?;
+            match repository_name {
+                Some(repository_name) => {
+                    match Self::find_exact(&mut connection, provider_name, repository_name)
+                        .map_err(CredentialError::Database)?
+                    {
+                        Some(ciphertext) => Some(ciphertext),
+                        None => Self::find_global(&mut connection, provider_name)
+                            .map_err(CredentialError::Database)?,
+                    }
+                }
+                None => Self::find_global(&mut connection, provider_name)
                     .map_err(CredentialError::Database)?,
-            },
-            None => self
-                .find_global(provider)
-                .map_err(CredentialError::Database)?,
+            }
         };
 
         ciphertext
@@ -109,25 +67,28 @@ impl EncryptedCredentialStore {
             .transpose()
     }
 
-    fn find_exact(&self, provider: &str, repository: &str) -> rusqlite::Result<Option<Vec<u8>>> {
-        self.connection
-            .query_row(
-                "SELECT ciphertext FROM git_host_credentials \
-                 WHERE provider = ?1 AND repository = ?2",
-                params![provider, repository],
-                |row| row.get(0),
-            )
+    fn find_exact(
+        connection: &mut SqliteConnection,
+        provider_name: &str,
+        repository_name: &str,
+    ) -> QueryResult<Option<Vec<u8>>> {
+        credentials::git_host_credentials
+            .filter(credentials::provider.eq(provider_name))
+            .filter(credentials::repository.eq(Some(repository_name)))
+            .select(credentials::ciphertext)
+            .first(connection)
             .optional()
     }
 
-    fn find_global(&self, provider: &str) -> rusqlite::Result<Option<Vec<u8>>> {
-        self.connection
-            .query_row(
-                "SELECT ciphertext FROM git_host_credentials \
-                 WHERE provider = ?1 AND repository IS NULL",
-                params![provider],
-                |row| row.get(0),
-            )
+    fn find_global(
+        connection: &mut SqliteConnection,
+        provider_name: &str,
+    ) -> QueryResult<Option<Vec<u8>>> {
+        credentials::git_host_credentials
+            .filter(credentials::provider.eq(provider_name))
+            .filter(credentials::repository.is_null())
+            .select(credentials::ciphertext)
+            .first(connection)
             .optional()
     }
 }
@@ -143,13 +104,17 @@ impl GitHostCredentialProvider for EncryptedCredentialStore {
 mod tests {
     use std::thread;
 
+    use diesel::connection::SimpleConnection;
+    use diesel::prelude::*;
+    use diesel::sqlite::SqliteConnection;
+    use diesel_migrations::MigrationHarness;
     use git_host::ForgejoGitHost;
     use ports_outbound::PullRequestPort;
-    use rusqlite::{Connection, params};
     use tempfile::TempDir;
     use tiny_http::{Response, Server};
 
-    use super::{CREATE_CREDENTIALS_TABLE, EncryptedCredentialStore};
+    use super::{EncryptedCredentialStore, MIGRATIONS};
+    use crate::credentials_schema::git_host_credentials::dsl as credentials;
     use crate::sqlite_cipher::SqliteCipher;
 
     const KEY: &str = "store encryption key";
@@ -157,45 +122,96 @@ mod tests {
     const PROVIDER: &str = "forgejo";
     const REPOSITORY: &str = "gbrennon/demiurge";
     const TOKEN: &str = "credential-token";
+    const LEGACY_SCHEMA: &str = "\
+        CREATE TABLE IF NOT EXISTS git_host_credentials (\
+            provider TEXT NOT NULL,\
+            repository TEXT,\
+            ciphertext BLOB NOT NULL,\
+            PRIMARY KEY (provider, repository)\
+        )\
+    ";
 
     fn database_path(directory: &TempDir) -> std::path::PathBuf {
         directory.path().join("credentials.sqlite")
     }
 
+    fn database_connection(directory: &TempDir) -> SqliteConnection {
+        let path = database_path(directory);
+        let mut connection =
+            SqliteConnection::establish(path.to_str().expect("database path should be UTF-8"))
+                .expect("database opens");
+        connection
+            .run_pending_migrations(MIGRATIONS)
+            .expect("database migrations run");
+        connection
+    }
+
+    fn legacy_connection(directory: &TempDir) -> SqliteConnection {
+        let path = database_path(directory);
+        SqliteConnection::establish(path.to_str().expect("database path should be UTF-8"))
+            .expect("database opens")
+    }
+
     fn store_with_schema(directory: &TempDir, key: &str) -> EncryptedCredentialStore {
         EncryptedCredentialStore::open(database_path(directory), key).expect("store opens")
     }
+
     fn create_legacy_database(directory: &TempDir) {
-        let connection = Connection::open(database_path(directory)).expect("database opens");
+        let mut connection = legacy_connection(directory);
         connection
-            .execute(CREATE_CREDENTIALS_TABLE, [])
+            .batch_execute(LEGACY_SCHEMA)
             .expect("legacy schema creates");
     }
 
     fn insert_credential(
         directory: &TempDir,
-        provider: &str,
-        repository: Option<&str>,
+        provider_name: &str,
+        repository_name: Option<&str>,
         key: &str,
         token: &str,
     ) {
-        let connection = Connection::open(database_path(directory)).expect("database opens");
+        let mut connection = database_connection(directory);
         let ciphertext = SqliteCipher::new(key).expect("valid key").encrypt(token);
-        connection
-            .execute(
-                "INSERT INTO git_host_credentials (provider, repository, ciphertext) VALUES (?1, ?2, ?3)",
-                params![provider, repository, ciphertext],
-            )
+        let repository = repository_name.map(str::to_owned);
+        diesel::insert_into(credentials::git_host_credentials)
+            .values((
+                credentials::provider.eq(provider_name.to_owned()),
+                credentials::repository.eq(repository),
+                credentials::ciphertext.eq(ciphertext),
+            ))
+            .execute(&mut connection)
             .expect("credential inserts");
     }
 
+    fn insert_legacy_credential(
+        directory: &TempDir,
+        provider_name: &str,
+        repository_name: Option<&str>,
+        key: &str,
+        token: &str,
+    ) {
+        let mut connection = legacy_connection(directory);
+        let ciphertext = SqliteCipher::new(key).expect("valid key").encrypt(token);
+        let repository = repository_name.map(str::to_owned);
+        diesel::insert_into(credentials::git_host_credentials)
+            .values((
+                credentials::provider.eq(provider_name.to_owned()),
+                credentials::repository.eq(repository),
+                credentials::ciphertext.eq(ciphertext),
+            ))
+            .execute(&mut connection)
+            .expect("legacy credential inserts");
+    }
+
     fn insert_corrupt_credential(directory: &TempDir) {
-        let connection = Connection::open(database_path(directory)).expect("database opens");
-        connection
-            .execute(
-                "INSERT INTO git_host_credentials (provider, repository, ciphertext) VALUES (?1, ?2, ?3)",
-                params![PROVIDER, REPOSITORY, b"corrupt-ciphertext"],
-            )
+        let mut connection = database_connection(directory);
+        diesel::insert_into(credentials::git_host_credentials)
+            .values((
+                credentials::provider.eq(PROVIDER.to_owned()),
+                credentials::repository.eq(Some(REPOSITORY.to_owned())),
+                credentials::ciphertext.eq(b"corrupt-ciphertext".to_vec()),
+            ))
+            .execute(&mut connection)
             .expect("credential inserts");
     }
     #[test]
@@ -245,21 +261,25 @@ mod tests {
         let _store = store_with_schema(&directory, KEY);
         insert_credential(&directory, PROVIDER, None, KEY, TOKEN);
 
-        let connection = Connection::open(database_path(&directory)).expect("database opens");
+        let mut connection = database_connection(&directory);
         let ciphertext = SqliteCipher::new(KEY)
             .expect("valid key")
             .encrypt("second-token");
-        let error = connection
-            .execute(
-                "INSERT INTO git_host_credentials (provider, repository, ciphertext) VALUES (?1, ?2, ?3)",
-                params![PROVIDER, None::<&str>, ciphertext],
-            )
+        let error = diesel::insert_into(credentials::git_host_credentials)
+            .values((
+                credentials::provider.eq(PROVIDER.to_owned()),
+                credentials::repository.eq(None::<String>),
+                credentials::ciphertext.eq(ciphertext),
+            ))
+            .execute(&mut connection)
             .expect_err("duplicate provider-global credentials must be rejected");
 
         assert!(matches!(
             error,
-            rusqlite::Error::SqliteFailure(error, _)
-                if error.code == rusqlite::ErrorCode::ConstraintViolation
+            diesel::result::Error::DatabaseError(
+                diesel::result::DatabaseErrorKind::UniqueViolation,
+                _,
+            )
         ));
     }
 
@@ -296,7 +316,7 @@ mod tests {
     fn returns_empty_repository_credential_as_global_credential() {
         let directory = TempDir::new().expect("temporary directory");
         create_legacy_database(&directory);
-        insert_credential(&directory, PROVIDER, Some(""), KEY, TOKEN);
+        insert_legacy_credential(&directory, PROVIDER, Some(""), KEY, TOKEN);
         let store = store_with_schema(&directory, KEY);
 
         assert_eq!(
@@ -311,8 +331,8 @@ mod tests {
     fn normalizes_mixed_global_encodings_before_lookup() {
         let directory = TempDir::new().expect("temporary directory");
         create_legacy_database(&directory);
-        insert_credential(&directory, PROVIDER, Some(""), KEY, "legacy-empty-token");
-        insert_credential(&directory, PROVIDER, None, KEY, "canonical-null-token");
+        insert_legacy_credential(&directory, PROVIDER, Some(""), KEY, "legacy-empty-token");
+        insert_legacy_credential(&directory, PROVIDER, None, KEY, "canonical-null-token");
         let store = store_with_schema(&directory, KEY);
 
         assert_eq!(
@@ -322,37 +342,42 @@ mod tests {
             Some("canonical-null-token".to_owned())
         );
 
-        let connection = Connection::open(database_path(&directory)).expect("database opens");
-        let (count, repository) = connection
-            .query_row(
-                "SELECT COUNT(*), MIN(repository) FROM git_host_credentials WHERE provider = ?1",
-                params![PROVIDER],
-                |row| Ok((row.get::<_, i64>(0)?, row.get::<_, Option<String>>(1)?)),
-            )
+        let mut connection = database_connection(&directory);
+        let (count, repository): (i64, Option<String>) = credentials::git_host_credentials
+            .filter(credentials::provider.eq(PROVIDER))
+            .select((
+                diesel::dsl::count_star(),
+                diesel::dsl::min(credentials::repository),
+            ))
+            .first(&mut connection)
             .expect("global credentials query");
         assert_eq!(count, 1);
         assert_eq!(repository, None);
         let ciphertext = SqliteCipher::new(KEY)
             .expect("valid key")
             .encrypt("replacement-token");
-        let error = connection
-            .execute(
-                "INSERT INTO git_host_credentials (provider, repository, ciphertext) VALUES (?1, ?2, ?3)",
-                params![PROVIDER, Some(""), ciphertext],
-            )
+        let error = diesel::insert_into(credentials::git_host_credentials)
+            .values((
+                credentials::provider.eq(PROVIDER.to_owned()),
+                credentials::repository.eq(Some(String::new())),
+                credentials::ciphertext.eq(ciphertext),
+            ))
+            .execute(&mut connection)
             .expect_err("mixed global encodings must be rejected");
         assert!(matches!(
             error,
-            rusqlite::Error::SqliteFailure(error, _)
-                if error.code == rusqlite::ErrorCode::ConstraintViolation
+            diesel::result::Error::DatabaseError(
+                diesel::result::DatabaseErrorKind::UniqueViolation,
+                _,
+            )
         ));
     }
     #[test]
     fn normalizes_duplicate_null_global_credentials_before_index_creation() {
         let directory = TempDir::new().expect("temporary directory");
         create_legacy_database(&directory);
-        insert_credential(&directory, PROVIDER, None, KEY, "first-null-token");
-        insert_credential(&directory, PROVIDER, None, KEY, "second-null-token");
+        insert_legacy_credential(&directory, PROVIDER, None, KEY, "first-null-token");
+        insert_legacy_credential(&directory, PROVIDER, None, KEY, "second-null-token");
 
         let store = store_with_schema(&directory, KEY);
 
@@ -363,14 +388,12 @@ mod tests {
             Some("first-null-token".to_owned())
         );
 
-        let connection = Connection::open(database_path(&directory)).expect("database opens");
-        let count = connection
-            .query_row(
-                "SELECT COUNT(*) FROM git_host_credentials \
-                 WHERE provider = ?1 AND repository IS NULL",
-                params![PROVIDER],
-                |row| row.get::<_, i64>(0),
-            )
+        let mut connection = database_connection(&directory);
+        let count: i64 = credentials::git_host_credentials
+            .filter(credentials::provider.eq(PROVIDER))
+            .filter(credentials::repository.is_null())
+            .count()
+            .get_result(&mut connection)
             .expect("global credentials query");
         assert_eq!(count, 1);
     }
