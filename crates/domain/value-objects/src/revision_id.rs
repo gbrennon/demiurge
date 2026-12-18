@@ -6,10 +6,10 @@ pub struct RevisionId(String);
 impl RevisionId {
     pub fn new(value: impl Into<String>) -> Result<Self, DomainError> {
         let value = value.into();
-        if value.trim().is_empty() {
-            return Err(DomainError::EmptyText(EmptyText));
+        match value.trim() {
+            "" => Err(DomainError::EmptyText(EmptyText)),
+            _ => Ok(Self(value)),
         }
-        Ok(Self(value))
     }
 
     pub fn as_str(&self) -> &str {
