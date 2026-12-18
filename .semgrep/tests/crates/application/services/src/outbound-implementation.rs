@@ -1,7 +1,7 @@
-// ruleid: rust-related-outbound-ports-implemented-only-in-infrastructure
 use ports_outbound::LlmPort;
 
 struct Service;
+// ruleid: rust-related-outbound-ports-implemented-only-in-infrastructure
 impl LlmPort for Service {
     fn request_completion(&self, _request: LlmRequest) -> Result<LlmResponse, LlmError> {
         todo!()
@@ -15,7 +15,6 @@ impl ports_outbound::LlmPort for QualifiedService {
     }
 }
 
-// ruleid: rust-related-outbound-ports-implemented-only-in-infrastructure
 use ports_outbound::LlmPort as CompletionPort;
 // ruleid: rust-related-outbound-ports-implemented-only-in-infrastructure
 impl CompletionPort for AliasedService {
