@@ -69,15 +69,8 @@ impl Container {
         ReviewService::new(self.provide_llm())
     }
 
-    pub fn store_credential(
-        &self,
-        provider: &str,
-        repository: Option<&str>,
-        credential: &str,
-    ) -> Result<(), ContainerError> {
-        self.credentials
-            .store(provider, repository, credential)
-            .map_err(ContainerError::Credential)
+    pub fn provide_credential_store(&self) -> Arc<EncryptedCredentialStore> {
+        Arc::clone(&self.credentials)
     }
 
     fn credentials_path() -> Result<PathBuf, ContainerError> {
