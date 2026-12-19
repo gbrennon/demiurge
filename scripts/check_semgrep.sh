@@ -113,3 +113,7 @@ if [ "$fixture_failed" -ne 0 ] || [ "$legal_fixture_failed" -ne 0 ]; then
     printf 'ERROR: one or more Semgrep fixture tests failed.\n' >&2
     exit 1
 fi
+if ! python3 scripts/check_application_architecture.py; then
+    printf 'ERROR: application architecture structure check failed.\n' >&2
+    exit 1
+fi
