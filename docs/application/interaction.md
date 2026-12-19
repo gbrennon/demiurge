@@ -23,27 +23,27 @@ cli / daemon / compatibility tui
 | services::ReviewService       |
 +---------------+---------------+
                 |
-                | LlmRequest
+                | ReviewModelRequest
                 v
 +-------------------------------+
-| ports_outbound::LlmPort       |
+| ports_outbound::ReviewModelPort |
 +---------------+---------------+
                 v
 +-------------------------------+
-| OpenAiCompatibleLlm           |
+| OpenAiCompatibleLlm              |
 +---------------+---------------+
                 |
-                | LlmResponse content
+                | ReviewModelResponse content
                 v
         plain-text response
 ```
 
-`ReviewService` rejects completions without the normal `stop` finish reason or without text content. A successful response is returned as plain text to the originating presentation adapter.
+`ReviewService`, `DiscoverReviewCandidatesService`, `PlanReviewService`, and `ExecuteReviewService` reject completions without the normal `stop` finish reason or without text content. Successful responses are returned through their inbound DTOs.
 
 ## Declared versus active contracts
 
-`ReviewPort` and `LlmPort` participate in the production path above. `DiscoverReviewCandidatesPort`, `PlanReviewPort`, and `ExecuteReviewPort`, together with their JSON-string DTO pairs, are declared/tested contracts without production service implementations. `GitHostPort` and `VcsPort` are constructible outbound capabilities, but the active review flow does not call them.
+`ReviewPort` and `ReviewModelPort` participate in the one-shot production path above. `DiscoverReviewCandidatesService`, `PlanReviewService`, and `ExecuteReviewService` are the production application services for their corresponding inbound ports; they delegate all model access through `ReviewModelPort`. `PullRequestPort` and `RepositoryPort` remain constructible outbound capabilities for future workflow inputs.
 
 ## Open boundary
 
-No parser currently maps LLM text into `PullRequest`, `Review`, or `ReviewFinding`; no review persistence or multi-agent orchestration occurs. Fetching a pull request from Forgejo and obtaining repository data through VCS remain separate, unconnected capabilities.
+The workflow services currently treat the inbound JSON strings as opaque application data. No parser maps LLM text into `PullRequest`, `Review`, or `ReviewFinding`; review persistence and multi-agent orchestration remain separate follow-up boundaries.

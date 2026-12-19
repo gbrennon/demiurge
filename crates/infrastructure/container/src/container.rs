@@ -7,7 +7,9 @@ use git_host::ForgejoGitHost;
 use llm::OpenAiCompatibleLlm;
 use persistence::EncryptedCredentialStore;
 use ports_outbound::{PullRequestPort, RepositoryPort, ReviewModelPort};
-use services::ReviewService;
+use services::{
+    DiscoverReviewCandidatesService, ExecuteReviewService, PlanReviewService, ReviewService,
+};
 use vcs::{GitCommandExecutor, GitVcs};
 
 use crate::errors::ContainerError;
@@ -67,6 +69,18 @@ impl Container {
 
     pub fn provide_review_service(&self) -> ReviewService {
         ReviewService::new(self.provide_llm())
+    }
+
+    pub fn provide_discover_review_candidates_service(&self) -> DiscoverReviewCandidatesService {
+        DiscoverReviewCandidatesService::new(self.provide_llm())
+    }
+
+    pub fn provide_plan_review_service(&self) -> PlanReviewService {
+        PlanReviewService::new(self.provide_llm())
+    }
+
+    pub fn provide_execute_review_service(&self) -> ExecuteReviewService {
+        ExecuteReviewService::new(self.provide_llm())
     }
 
     pub fn provide_credential_store(&self) -> Arc<EncryptedCredentialStore> {
