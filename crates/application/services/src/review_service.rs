@@ -1,23 +1,15 @@
-mod discover_review_candidates_service;
-mod execute_review_service;
-mod plan_review_service;
-mod review_service;
-
-pub use discover_review_candidates_service::DiscoverReviewCandidatesService;
-pub use execute_review_service::ExecuteReviewService;
-pub use plan_review_service::PlanReviewService;
-pub use review_service::ReviewService;
-
-use ports_inbound::ReviewApplicationError;
+use ports_inbound::{ReviewApplicationError, ReviewPort, ReviewRequest, ReviewResponse};
 use ports_outbound::ReviewModelPort;
 use value_objects::{ReviewModelRequest, STOP_FINISH_REASON};
 
-struct ReviewCompletion {
+/// Coordinates review requests through the outbound review-model port.
+pub struct ReviewService {
     model: Box<dyn ReviewModelPort>,
 }
 
-impl ReviewCompletion {
-    fn new(model: Box<dyn ReviewModelPort>) -> Self {
+impl ReviewService {
+    /// Creates a review service backed by an outbound review-model port.
+    pub fn new(model: Box<dyn ReviewModelPort>) -> Self {
         Self { model }
     }
 
@@ -40,5 +32,12 @@ impl ReviewCompletion {
                 "Review model completion did not contain text".to_owned(),
             )
         })
+    }
+}
+
+impl ReviewPort for ReviewService {
+    /// Executes a review request and returns the model's text response.
+    fn execute(&self, request: ReviewRequest) -> Result<ReviewResponse, ReviewApplicationError> {
+        self.complete(request.to_prompt()).map(ReviewResponse::new)
     }
 }

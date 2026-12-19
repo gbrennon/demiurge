@@ -38,11 +38,11 @@ cli / daemon / compatibility tui
         plain-text response
 ```
 
-`ReviewService`, `DiscoverReviewCandidatesService`, `PlanReviewService`, and `ExecuteReviewService` reject completions without the normal `stop` finish reason or without text content. Successful responses are returned through their inbound DTOs.
+`ReviewService`, `PlanReviewService`, and `ExecuteReviewService` reject completions without the normal `stop` finish reason or without text content. Successful responses are returned through their inbound DTOs.
 
 ## Declared versus active contracts
 
-`ReviewPort` and `ReviewModelPort` participate in the one-shot production path above. `DiscoverReviewCandidatesService`, `PlanReviewService`, and `ExecuteReviewService` are the production application services for their corresponding inbound ports; they delegate all model access through `ReviewModelPort`. `PullRequestPort` and `RepositoryPort` remain constructible outbound capabilities for future workflow inputs.
+`ReviewPort` and `ReviewModelPort` participate in the one-shot production path above. `PlanReviewService` and `ExecuteReviewService` are the production application services for their corresponding inbound ports; the discover port and DTO are declared contracts without a service implementation. All model access delegates through `ReviewModelPort`. `PullRequestPort` and `RepositoryPort` remain constructible outbound capabilities for future workflow inputs.
 
 ## Open boundary
 

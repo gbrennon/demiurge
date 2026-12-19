@@ -45,9 +45,9 @@ The [dependency-direction reference](architecture/dependency-direction.md) docum
 | Contract | Status | Implementation or use |
 | --- | --- | --- |
 | `ReviewPort` | **Active inbound contract** | `services::ReviewService` implements it; `ports_inbound::execute_review` calls it. |
-| `DiscoverReviewCandidatesPort` | Declared, not production-wired | JSON-string request/response DTO pair is contract/test scaffolding; no production service implementation. |
-| `PlanReviewPort` | Declared, not production-wired | JSON-string request/response DTO pair is contract/test scaffolding; no production service implementation. |
-| `ExecuteReviewPort` | Declared, not production-wired | JSON-string request/response DTO pair is contract/test scaffolding; no production service implementation. |
+| `DiscoverReviewCandidatesPort` | Declared, not production-wired | JSON-string request/response DTO pair is contract/test scaffolding; no service implementation. |
+| `PlanReviewPort` | Declared, not production-wired | `services::PlanReviewService` implements it, but no production runtime invokes it. |
+| `ExecuteReviewPort` | Declared, not production-wired | `services::ExecuteReviewService` implements it, but no production runtime invokes it. |
 | `LlmPort` | **Active outbound contract** | `infrastructure::llm::OpenAiCompatibleLlm` implements it. |
 | `GitHostPort` | Constructible, not runtime-connected | `ForgejoGitHost` implements fetch-only `fetch_pull_request`; review execution does not call it. |
 | `VcsPort` | Constructible, not runtime-connected | `GitVcs` implements clone, diff, and fast-forward pull; review execution does not call it. |
