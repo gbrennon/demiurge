@@ -4,7 +4,7 @@ use ports_inbound::{
 };
 use ports_outbound::ReviewModelPort;
 
-use crate::review_completion::ReviewCompletion;
+use super::ReviewCompletion;
 
 pub struct DiscoverReviewCandidatesService {
     completion: ReviewCompletion,

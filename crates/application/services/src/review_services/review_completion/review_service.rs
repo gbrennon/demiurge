@@ -1,7 +1,7 @@
 use ports_inbound::{ReviewApplicationError, ReviewPort, ReviewRequest, ReviewResponse};
 use ports_outbound::ReviewModelPort;
 
-use crate::review_completion::ReviewCompletion;
+use super::ReviewCompletion;
 
 /// Coordinates review requests through the outbound review-model port.
 pub struct ReviewService {
