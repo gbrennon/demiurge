@@ -35,16 +35,20 @@ def check_flat_services(errors: list[str]) -> None:
 
 def check_service_ownership(errors: list[str]) -> None:
     source_root = APPLICATION / "services" / "src"
-    service_pattern = re.compile(r"\bpub\s+struct\s+\w+Service\b")
-    constructor_pattern = re.compile(
-        r"\bimpl\s+\w+Service\b.*?\bpub\s+fn\s+new\s*\(",
-        re.DOTALL,
-    )
+    service_pattern = re.compile(r"\bpub\s+struct\s+(?P<service>\w+Service)\b")
     for source in rust_files(source_root):
         text = source.read_text()
-        if not service_pattern.search(text):
+        service = service_pattern.search(text)
+        if service is None:
             continue
-        if not constructor_pattern.search(text):
+        implementation = re.search(
+            rf"\bimpl\s+{re.escape(service.group('service'))}\b\s*\{{(?P<body>.*?)\}}",
+            text,
+            re.DOTALL,
+        )
+        if implementation is None or not re.search(
+            r"\bpub\s+fn\s+new\s*\(", implementation.group("body")
+        ):
             errors.append(
                 f"service must own its constructor: {source.relative_to(ROOT)}"
             )
@@ -73,8 +77,13 @@ def check_port_dto_pairs(errors: list[str]) -> None:
                 continue
             request = execute.group("request").split("::")[-1]
             response = execute.group("response").split("::")[-1]
+            port = trait.group("port")
+            expected = {
+                "request": f"{port}Request",
+                "response": f"{port}Response",
+            }
             for role, dto in (("request", request), ("response", response)):
-                if not dto.endswith(role.capitalize()):
+                if dto != expected[role]:
                     errors.append(
                         f"{source.relative_to(ROOT)}::{trait.group('port')}Port "
                         f"must use a {role} DTO, found {dto}"

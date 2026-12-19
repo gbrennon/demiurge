@@ -101,8 +101,7 @@ rules:
       exclude:
         - "/crates/application/services/src/lib.rs"
     patterns:
-      - pattern-regex: '(?m)^(?![\s\S]*\bpub\s+fn\s+new\s*\()(?:pub\s+)?struct\s+\w+Service\b'
-
+      - pattern-regex: '(?s)\bimpl\s+[A-Za-z_][A-Za-z0-9_]*Service\s*\{(?:(?!\bpub\s+fn\s+new\s*\()[\s\S])*\}'
   - id: rust-related-presentation-no-infrastructure-dependency
     languages:
       - rust
