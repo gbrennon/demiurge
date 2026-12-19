@@ -59,6 +59,49 @@ rules:
     patterns:
       - pattern-regex: '(?m)^\s*(?:(?:pub(?:\([^)]*\))?\s+)?use|extern\s+crate)\s+(?:(?:crate|self|super)::)?[A-Za-z0-9_]*(?:cli|daemon|tui|composition)\b'
 
+  - id: rust-related-application-services-must-be-flat
+    languages:
+      - rust
+    message: "Application service source files must be directly under crates/application/services/src; nested service modules are not allowed. Guidance: keep each application service as a root-level module."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: HIGH
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Root-level service modules keep application use cases independently discoverable and prevent hidden coupling through nested service modules.
+      references:
+        - https://doc.rust-lang.org/reference/items/modules.html
+    paths:
+      include:
+        - "/crates/application/services/src/**"
+      exclude:
+        - "/crates/application/services/src/*.rs"
+    patterns:
+      - pattern-regex: '(?m)^\s*(?:pub\s+)?(?:struct|enum|trait|fn|mod|use)\b'
+
+  - id: rust-related-application-service-requires-local-constructor
+    languages:
+      - rust
+    message: "Each application service must declare its own constructor in its root-level source file. Guidance: do not route service construction through a shared service helper."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: HIGH
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: A local constructor keeps service dependencies independently changeable.
+      references:
+        - https://doc.rust-lang.org/reference/items/implementations.html
+    paths:
+      include:
+        - "/crates/application/services/src/*.rs"
+      exclude:
+        - "/crates/application/services/src/lib.rs"
+    patterns:
+      - pattern-regex: '(?s)\bimpl\s+[A-Za-z_][A-Za-z0-9_]*Service\s*\{(?:(?!\bpub\s+fn\s+new\s*\()[\s\S])*\}'
   - id: rust-related-presentation-no-infrastructure-dependency
     languages:
       - rust
