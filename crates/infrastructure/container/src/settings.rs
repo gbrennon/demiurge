@@ -5,10 +5,14 @@ use serde::Deserialize;
 
 use crate::errors::ContainerError;
 
+mod container;
+mod git_host_settings;
+mod llm_settings;
+
 #[derive(Deserialize)]
 struct Settings {
-    llm: LlmSettings,
-    git_host: GitHostSettings,
+    llm: llm_settings::LlmSettings,
+    git_host: git_host_settings::GitHostSettings,
 }
 
 impl Settings {
@@ -29,34 +33,5 @@ impl Settings {
         self.git_host.endpoint()
     }
 }
-
-#[derive(Deserialize)]
-struct LlmSettings {
-    endpoint: String,
-    model: String,
-}
-
-impl LlmSettings {
-    fn endpoint(&self) -> &str {
-        &self.endpoint
-    }
-
-    fn model(&self) -> &str {
-        &self.model
-    }
-}
-
-#[derive(Deserialize)]
-struct GitHostSettings {
-    endpoint: String,
-}
-
-impl GitHostSettings {
-    fn endpoint(&self) -> &str {
-        &self.endpoint
-    }
-}
-
-mod container;
 
 pub use container::Container;
