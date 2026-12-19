@@ -116,7 +116,6 @@ endpoint = "https://git.example.test"
         let _git_host = container.provide_git_host();
         let _vcs = container.provide_vcs();
         let _review_service = container.provide_review_service();
-        let _candidate_service = container.provide_discover_review_candidates_service();
         let _plan_service = container.provide_plan_review_service();
         let _execute_service = container.provide_execute_review_service();
         assert!(credentials_path(xdg_directory.path()).is_file());

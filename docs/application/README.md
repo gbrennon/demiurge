@@ -11,7 +11,7 @@ The application layer owns boundary contracts and use-case coordination. It depe
 - `ExecuteReviewRequest` / `ExecuteReviewResponse`
 - `ReviewRequest` / `ReviewResponse`
 
-The first three pairs are JSON-string contract/test scaffolding. They are declared and tested, but no production service currently implements the corresponding workflow. `ReviewRequest` and `ReviewResponse` are the active one-shot review boundary.
+The discovery pair is JSON-string contract/test scaffolding with no service implementation. The planning and execution pairs have service implementations, but no production runtime path currently invokes them. `ReviewRequest` and `ReviewResponse` are the active one-shot review boundary.
 
 ## Inbound ports
 
@@ -19,8 +19,8 @@ The first three pairs are JSON-string contract/test scaffolding. They are declar
 
 - `ReviewPort` — active; `services::ReviewService` implements it.
 - `DiscoverReviewCandidatesPort` — declared, not production-wired.
-- `PlanReviewPort` — declared, not production-wired.
-- `ExecuteReviewPort` — declared, not production-wired.
+- `PlanReviewPort` — implemented by `services::PlanReviewService`, but not production-wired.
+- `ExecuteReviewPort` — implemented by `services::ExecuteReviewService`, but not production-wired.
 
 The primitive-facing active adapter has this exact signature:
 
