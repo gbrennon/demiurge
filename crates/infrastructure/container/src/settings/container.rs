@@ -12,9 +12,9 @@ use services::{
 };
 use vcs::{GitCommandExecutor, GitVcs};
 
+use super::Settings;
 use crate::errors::ContainerError;
 use crate::git_host_credentials::GitHostCredentials;
-use crate::settings::Settings;
 
 const ENCRYPTION_KEY_ENV: &str = "DEMIURGE_ENCRYPTION_KEY";
 const XDG_CONFIG_HOME_ENV: &str = "XDG_CONFIG_HOME";
