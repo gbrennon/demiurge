@@ -1,27 +1,43 @@
 use ports_inbound::{ReviewApplicationError, ReviewPort, ReviewRequest, ReviewResponse};
 use ports_outbound::ReviewModelPort;
-
-use super::ReviewCompletion;
+use value_objects::{ReviewModelRequest, STOP_FINISH_REASON};
 
 /// Coordinates review requests through the outbound review-model port.
 pub struct ReviewService {
-    completion: ReviewCompletion,
+    model: Box<dyn ReviewModelPort>,
 }
 
 impl ReviewService {
     /// Creates a review service backed by an outbound review-model port.
     pub fn new(model: Box<dyn ReviewModelPort>) -> Self {
-        Self {
-            completion: ReviewCompletion::new(model),
-        }
+        Self { model }
+    }
+
+    fn complete(&self, prompt: String) -> Result<String, ReviewApplicationError> {
+        let completion = self
+            .model
+            .request_completion(ReviewModelRequest::new(prompt, None))
+            .map_err(ReviewApplicationError::ReviewModel)?;
+
+        (completion.finish_reason() == STOP_FINISH_REASON)
+            .then_some(())
+            .ok_or_else(|| {
+                ReviewApplicationError::InvalidCompletion(
+                    "Review model completion did not stop normally".to_owned(),
+                )
+            })?;
+
+        completion.content().map(str::to_owned).ok_or_else(|| {
+            ReviewApplicationError::InvalidCompletion(
+                "Review model completion did not contain text".to_owned(),
+            )
+        })
     }
 }
 
 impl ReviewPort for ReviewService {
     /// Executes a review request and returns the model's text response.
     fn execute(&self, request: ReviewRequest) -> Result<ReviewResponse, ReviewApplicationError> {
-        self.completion
-            .complete(request.to_prompt())
-            .map(ReviewResponse::new)
+        self.complete(request.to_prompt()).map(ReviewResponse::new)
     }
 }
