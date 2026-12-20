@@ -1,16 +1,22 @@
+mod command_handler;
 mod discover_review_candidates_port;
 mod errors;
+mod event_handler;
 mod execute_review_port;
+mod message_handler_error;
 mod plan_review_port;
 mod review_port;
 
+pub use command_handler::CommandHandler;
 pub use discover_review_candidates_port::DiscoverReviewCandidatesPort;
 pub use dtos::{
     DiscoverReviewCandidatesRequest, DiscoverReviewCandidatesResponse, ExecuteReviewRequest,
     ExecuteReviewResponse, PlanReviewRequest, PlanReviewResponse, ReviewRequest, ReviewResponse,
 };
 pub use errors::ReviewApplicationError;
+pub use event_handler::EventHandler;
 pub use execute_review_port::ExecuteReviewPort;
+pub use message_handler_error::MessageHandlerError;
 pub use plan_review_port::PlanReviewPort;
 pub use review_port::ReviewPort;
 

@@ -424,6 +424,7 @@ rules:
     patterns:
       - pattern-regex: '(?m)^\s*(?:async\s+)?fn\s+(?:r#)?[a-z][a-z0-9_]*(?:<[^>\n]+>)?\s*\('
       - pattern-not-regex: '(?m)^\s*(?:async\s+)?fn\s+(?:r#)?(?:create|clone|load|save|fetch|find|get|list|delete|update|publish|send|store|read|write|append|remove|resolve|check|validate|query|request|show|pull|subscribe|open|close|build|select|insert|upsert|mark|record|stream|observe)_[a-z][a-z0-9]*(?:_[a-z0-9]+)*(?:<[^>\n]+>)?\s*\('
+      - pattern-not-regex: '(?m)^\s*fn\s+(?:send|publish)\s*\(\s*&self,\s*(?:command:\s*CommandMessage|event:\s*EventMessage)\s*\)\s*->\s*Result\s*<\s*\(\),\s*MessageDispatchError\s*>\s*;'
 
   - id: rust-related-non-infrastructure-no-write-apis
     languages:
@@ -741,7 +742,7 @@ rules:
       confidence: HIGH
       scope: conventional-hexagonal
       policy: opt-in
-      rationale: Outbound ports expose domain-facing contracts and keep primitive parsing and DTO translation at application boundaries.
+      rationale: Outbound ports expose domain-facing contracts and keep primitive parsing and DTO translation at application boundaries; typed command/event message contracts are the deliberate exception because they cross the bus as opaque domain messages.
       references:
         - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
     paths:
@@ -758,6 +759,8 @@ rules:
           - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w+\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?:Option|Vec)\s*<\s*[\[(]'
           - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w+\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*&\s*\['
           - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w+\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?!&)(?!(?:(?:entities|value_objects|value-objects)::)?(?:Option|Vec|Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|PullRequest|ReviewModelRequest|ReviewModelResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|RepositoryOperationResult)\b)[\[(]'
+      - pattern-not-regex: '(?m)^\s*fn\s+(?:send|publish)\s*\([^)]*:\s*(?:CommandMessage|EventMessage)\b'
+      - pattern-not-regex: '(?m)^\s*pub\s+fn\s+(?:new|type_id|type_name|downcast_ref)\b'
 
   - id: rust-related-outbound-port-results-use-domain-types
     languages:
@@ -770,7 +773,7 @@ rules:
       confidence: HIGH
       scope: conventional-hexagonal
       policy: opt-in
-      rationale: Outbound port results must resolve to exported domain value-object, entity, or aggregate types.
+      rationale: Outbound port results must resolve to exported domain value-object, entity, or aggregate types; typed command/event dispatch returns a domain-owned dispatch error and does not need a receipt value.
       references:
         - https://doc.rust-lang.org/std/result/enum.Result.html
     paths:
@@ -782,6 +785,8 @@ rules:
       - pattern-either:
           - pattern-regex: '(?ms)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+\w+\s*(?:<[^>{}]*>)?\s*\([^)]*\)\s*->\s*(?!Result\s*<)[A-Za-z_][^;{]*(?:;|\{)'
           - pattern-regex: '(?ms)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+\w+\s*(?:<[^>{}]*>)?\s*\([^)]*\)\s*->\s*Result\s*<\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|PullRequest|ReviewModelRequest|ReviewModelResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|RepositoryOperationResult)\b)[^,>]+\s*,'
+      - pattern-not-regex: '(?m)^\s*fn\s+(?:send|publish)\s*\([^)]*:\s*(?:CommandMessage|EventMessage)\b\)\s*->\s*Result\s*<\s*\(\),\s*MessageDispatchError\s*>'
+      - pattern-not-regex: '(?m)^\s*pub\s+fn\s+(?:new|type_id|type_name|downcast_ref)\b'
 
   - id: rust-related-outbound-ports-implemented-only-in-infrastructure
     languages:
