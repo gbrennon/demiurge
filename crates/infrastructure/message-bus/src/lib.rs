@@ -15,6 +15,7 @@ type BusState = (
     HashMap<TypeId, CommandCallback>,
 );
 
+#[derive(Clone)]
 pub struct InMemoryMessageBus {
     state: Arc<Mutex<BusState>>,
 }
