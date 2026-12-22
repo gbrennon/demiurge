@@ -13,5 +13,5 @@ pub use execute_review::{ExecuteReviewRequest, ExecuteReviewResponse};
 pub use plan_review::{PlanReviewRequest, PlanReviewResponse};
 pub use review_request::ReviewRequest;
 pub use review_response::ReviewResponse;
-pub use store_credential::{CredentialScope, StoreCredentialRequest, StoreCredentialResponse};
+pub use store_credential::{StoreCredentialRequest, StoreCredentialResponse};
 pub use webhook_review::{WebhookReviewRequest, WebhookReviewResponse, WebhookReviewStatus};

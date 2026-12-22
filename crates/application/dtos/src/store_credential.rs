@@ -1,20 +1,14 @@
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum CredentialScope {
-    Global,
-    Repository(String),
-}
-
 pub struct StoreCredentialRequest {
     provider: String,
-    scope: CredentialScope,
+    repository: Option<String>,
     credential: String,
 }
 
 impl StoreCredentialRequest {
-    pub fn new(provider: String, scope: CredentialScope, credential: String) -> Self {
+    pub fn new(provider: String, repository: Option<String>, credential: String) -> Self {
         Self {
             provider,
-            scope,
+            repository,
             credential,
         }
     }
@@ -23,8 +17,8 @@ impl StoreCredentialRequest {
         &self.provider
     }
 
-    pub fn scope(&self) -> &CredentialScope {
-        &self.scope
+    pub fn repository(&self) -> Option<&str> {
+        self.repository.as_deref()
     }
 
     pub fn credential(&self) -> &str {
@@ -48,18 +42,14 @@ impl StoreCredentialResponse {
 
 #[cfg(test)]
 mod tests {
-    use super::{CredentialScope, StoreCredentialRequest, StoreCredentialResponse};
+    use super::{StoreCredentialRequest, StoreCredentialResponse};
 
     #[test]
     fn preserves_global_credential_scope() {
-        let request = StoreCredentialRequest::new(
-            "forgejo".to_owned(),
-            CredentialScope::Global,
-            "secret".to_owned(),
-        );
+        let request = StoreCredentialRequest::new("forgejo".to_owned(), None, "secret".to_owned());
 
         assert_eq!(request.provider(), "forgejo");
-        assert_eq!(request.scope(), &CredentialScope::Global);
+        assert_eq!(request.repository(), None);
         assert_eq!(request.credential(), "secret");
     }
 
@@ -67,14 +57,11 @@ mod tests {
     fn preserves_repository_credential_scope() {
         let request = StoreCredentialRequest::new(
             "forgejo".to_owned(),
-            CredentialScope::Repository("acme/demo".to_owned()),
+            Some("acme/demo".to_owned()),
             "secret".to_owned(),
         );
 
-        assert_eq!(
-            request.scope(),
-            &CredentialScope::Repository("acme/demo".to_owned())
-        );
+        assert_eq!(request.repository(), Some("acme/demo"));
     }
 
     #[test]
