@@ -18,6 +18,7 @@ use services::{
 };
 
 const ENCRYPTION_KEY_ENV: &str = "DEMIURGE_ENCRYPTION_KEY";
+const WEBHOOK_SECRET_ENV: &str = "DEMIURGE_WEBHOOK_SECRET";
 const XDG_CONFIG_HOME_ENV: &str = "XDG_CONFIG_HOME";
 const HOME_ENV: &str = "HOME";
 
@@ -79,6 +80,18 @@ impl Container {
         Self::register_generation_stage(&bus, self.provide_llm())?;
         Self::register_publish_stage(&bus, self.provide_git_host(), sender)?;
         Ok(PlatformReviewService::new(Box::new(bus), results))
+    }
+
+    pub fn webhook_runtime_settings(&self) -> Result<(String, String, String), ContainerError> {
+        let secret = env::var(WEBHOOK_SECRET_ENV)
+            .ok()
+            .filter(|secret| !secret.is_empty())
+            .ok_or(ContainerError::MissingWebhookSecret)?;
+        Ok((
+            self.settings.daemon_bind().to_owned(),
+            self.settings.daemon_path().to_owned(),
+            secret,
+        ))
     }
 
     fn register_fetch_stage(
