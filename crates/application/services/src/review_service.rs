@@ -1,3 +1,4 @@
+use crate::webhook_review_service::ReviewExecutor;
 use ports_inbound::{ReviewApplicationError, ReviewPort, ReviewRequest, ReviewResponse};
 use ports_outbound::ReviewModelPort;
 use value_objects::{ReviewModelRequest, STOP_FINISH_REASON};
@@ -35,9 +36,18 @@ impl ReviewService {
     }
 }
 
+impl ReviewExecutor for ReviewService {
+    fn execute_review(
+        &self,
+        request: ReviewRequest,
+    ) -> Result<ReviewResponse, ReviewApplicationError> {
+        self.complete(request.to_prompt()).map(ReviewResponse::new)
+    }
+}
+
 impl ReviewPort for ReviewService {
     /// Executes a review request and returns the model's text response.
     fn execute(&self, request: ReviewRequest) -> Result<ReviewResponse, ReviewApplicationError> {
-        self.complete(request.to_prompt()).map(ReviewResponse::new)
+        self.execute_review(request)
     }
 }
