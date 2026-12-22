@@ -6,7 +6,10 @@ mod tests {
     use std::sync::{Mutex, OnceLock};
 
     use container::{Container, ContainerError, CredentialError};
+    use persistence::SqliteWebhookStateStore;
+    use ports_outbound::WebhookStatePort;
     use tempfile::TempDir;
+    use value_objects::{RepositoryPath, WebhookRepositoryStatus};
 
     fn environment_lock() -> &'static Mutex<()> {
         static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
@@ -129,7 +132,35 @@ endpoint = "https://git.example.test"
         let _platform_service = container
             .provide_platform_review_service()
             .expect("platform service");
-        assert!(credentials_path(xdg_directory.path()).is_file());
+        let _webhook_service = container
+            .provide_webhook_review_service()
+            .expect("webhook service");
+    }
+
+    #[test]
+    fn synchronizes_configured_repositories_during_construction() {
+        let _lock = environment_lock().lock().expect("environment lock");
+        let settings_directory = TempDir::new().expect("settings directory");
+        let xdg_directory = TempDir::new().expect("XDG config directory");
+        let home_directory = TempDir::new().expect("home directory");
+        let _environment = EnvironmentGuard::set(
+            Some(xdg_directory.path()),
+            home_directory.path(),
+            Some("test-key"),
+        );
+        let settings = format!("{SETTINGS}\n[[repositories]]\nname = \"owner/repository\"\n");
+        fs::write(settings_path(&settings_directory), settings).expect("settings write");
+
+        Container::from_settings_path(settings_path(&settings_directory))
+            .expect("container construction");
+        let store = SqliteWebhookStateStore::open(credentials_path(xdg_directory.path()))
+            .expect("state store");
+        assert_eq!(
+            store
+                .is_configured(&RepositoryPath::new("owner/repository").expect("repository"))
+                .expect("repository status"),
+            WebhookRepositoryStatus::Configured
+        );
     }
 
     #[test]
