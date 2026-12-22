@@ -3,22 +3,19 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, mpsc};
 
+use super::Settings;
+use crate::errors::ContainerError;
+use crate::git_host_credentials::GitHostCredentials;
 use git_host::ForgejoGitHost;
 use llm::OpenAiCompatibleLlm;
 use message_bus::InMemoryMessageBus;
 use persistence::EncryptedCredentialStore;
-use ports_outbound::{PullRequestPort, RepositoryPort, ReviewModelPort};
+use ports_outbound::{PullRequestPort, ReviewModelPort};
 use services::{
-    ExecuteReviewService, GeneratePullRequestReviewHandler, PlanReviewService,
-    PlatformReviewService, PublishPullRequestReviewHandler, PullRequestFetchedHandler,
-    PullRequestReviewGeneratedHandler, PullRequestReviewPublishedHandler, ReviewPullRequestHandler,
-    ReviewService,
+    GeneratePullRequestReviewHandler, PlatformReviewService, PublishPullRequestReviewHandler,
+    PullRequestFetchedHandler, PullRequestReviewGeneratedHandler,
+    PullRequestReviewPublishedHandler, ReviewPullRequestHandler, ReviewService,
 };
-use vcs::{GitCommandExecutor, GitVcs};
-
-use super::Settings;
-use crate::errors::ContainerError;
-use crate::git_host_credentials::GitHostCredentials;
 
 const ENCRYPTION_KEY_ENV: &str = "DEMIURGE_ENCRYPTION_KEY";
 const XDG_CONFIG_HOME_ENV: &str = "XDG_CONFIG_HOME";
@@ -71,10 +68,6 @@ impl Container {
         ))
     }
 
-    fn provide_vcs(&self) -> Box<dyn RepositoryPort> {
-        Box::new(GitVcs::new(GitCommandExecutor::new()))
-    }
-
     pub fn provide_review_service(&self) -> ReviewService {
         ReviewService::new(self.provide_llm())
     }
@@ -125,18 +118,6 @@ impl Container {
         .map_err(|error| ContainerError::MessageBus(format!("{error:?}")))?;
         bus.register_event_handler(PullRequestReviewPublishedHandler::new(results))
             .map_err(|error| ContainerError::MessageBus(format!("{error:?}")))
-    }
-
-    fn provide_plan_review_service(&self) -> PlanReviewService {
-        PlanReviewService::new(self.provide_llm())
-    }
-
-    fn provide_execute_review_service(&self) -> ExecuteReviewService {
-        ExecuteReviewService::new(self.provide_llm())
-    }
-
-    fn provide_credential_store(&self) -> Arc<EncryptedCredentialStore> {
-        Arc::clone(&self.credentials)
     }
 
     fn credentials_path() -> Result<PathBuf, ContainerError> {
