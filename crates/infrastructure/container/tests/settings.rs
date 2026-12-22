@@ -34,17 +34,55 @@ endpoint = "https://git.example.test"
         path
     }
 
-    fn configure_environment(directory: &TempDir) -> TempDir {
+    struct EnvironmentGuard {
+        config: TempDir,
+        xdg_config_home: Option<std::ffi::OsString>,
+        home: Option<std::ffi::OsString>,
+        encryption_key: Option<std::ffi::OsString>,
+        webhook_secret: Option<std::ffi::OsString>,
+    }
+
+    impl Drop for EnvironmentGuard {
+        fn drop(&mut self) {
+            unsafe {
+                match &self.xdg_config_home {
+                    Some(value) => env::set_var("XDG_CONFIG_HOME", value),
+                    None => env::remove_var("XDG_CONFIG_HOME"),
+                }
+                match &self.home {
+                    Some(value) => env::set_var("HOME", value),
+                    None => env::remove_var("HOME"),
+                }
+                match &self.encryption_key {
+                    Some(value) => env::set_var("DEMIURGE_ENCRYPTION_KEY", value),
+                    None => env::remove_var("DEMIURGE_ENCRYPTION_KEY"),
+                }
+                match &self.webhook_secret {
+                    Some(value) => env::set_var("DEMIURGE_WEBHOOK_SECRET", value),
+                    None => env::remove_var("DEMIURGE_WEBHOOK_SECRET"),
+                }
+            }
+        }
+    }
+
+    fn configure_environment(directory: &TempDir) -> EnvironmentGuard {
         let config = TempDir::new().expect("config directory");
+        let guard = EnvironmentGuard {
+            config,
+            xdg_config_home: env::var_os("XDG_CONFIG_HOME"),
+            home: env::var_os("HOME"),
+            encryption_key: env::var_os("DEMIURGE_ENCRYPTION_KEY"),
+            webhook_secret: env::var_os("DEMIURGE_WEBHOOK_SECRET"),
+        };
         unsafe {
-            env::set_var("XDG_CONFIG_HOME", config.path());
+            env::set_var("XDG_CONFIG_HOME", guard.config.path());
             env::set_var(
                 "DEMIURGE_ENCRYPTION_KEY",
                 format!("settings-test-{}", directory.path().display()),
             );
             env::remove_var("DEMIURGE_WEBHOOK_SECRET");
         }
-        config
+        guard
     }
 
     #[test]
