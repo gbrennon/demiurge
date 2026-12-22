@@ -7,6 +7,7 @@ mod message_errors;
 mod pull_request_port;
 mod repository_port;
 mod review_model_port;
+mod webhook_state_port;
 
 pub use command_message::CommandMessage;
 pub use command_sender::CommandSender;
@@ -17,3 +18,4 @@ pub use message_errors::MessageDispatchError;
 pub use pull_request_port::{PullRequestError, PullRequestPort};
 pub use repository_port::{RepositoryError, RepositoryPort};
 pub use review_model_port::ReviewModelPort;
+pub use webhook_state_port::{WebhookDeliveryClaim, WebhookStateError, WebhookStatePort};
