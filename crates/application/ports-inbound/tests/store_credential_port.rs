@@ -34,13 +34,9 @@ mod tests {
     fn preserves_global_credential_scope_and_verification() {
         let port = FakeStoreCredentialPort::new(StoreCredentialResponse::new(true));
 
-        let response = execute_store_credential(
-            &port,
-            "forgejo".to_owned(),
-            None,
-            "secret".to_owned(),
-        )
-        .expect("credential request succeeds");
+        let response =
+            execute_store_credential(&port, "forgejo".to_owned(), None, "secret".to_owned())
+                .expect("credential request succeeds");
 
         let request = port.received.borrow();
         let request = request.as_ref().expect("port receives request");
