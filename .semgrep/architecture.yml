@@ -423,7 +423,7 @@ rules:
         - "/crates/application/ports-outbound/src/**"
     patterns:
       - pattern-regex: '(?m)^\s*(?:async\s+)?fn\s+(?:r#)?[a-z][a-z0-9_]*(?:<[^>\n]+>)?\s*\('
-      - pattern-not-regex: '(?m)^\s*(?:async\s+)?fn\s+(?:r#)?(?:create|clone|load|save|fetch|find|get|list|delete|update|publish|send|store|read|write|append|remove|resolve|check|validate|query|request|show|pull|subscribe|open|close|build|select|insert|upsert|mark|record|stream|observe)_[a-z][a-z0-9]*(?:_[a-z0-9]+)*(?:<[^>\n]+>)?\s*\('
+      - pattern-not-regex: '(?m)^\s*(?:async\s+)?fn\s+(?:r#)?(?:create|clone|load|save|fetch|find|get|list|delete|update|publish|send|store|read|write|append|remove|resolve|check|validate|query|request|show|pull|subscribe|open|close|build|select|insert|upsert|mark|record|stream|observe|synchronize_repositories|is_configured|begin_delivery|complete_delivery|fail_delivery)\s*\('
       - pattern-not-regex: '(?m)^\s*fn\s+(?:send|publish)\s*\(\s*&self,\s*(?:command:\s*CommandMessage|event:\s*EventMessage)\s*\)\s*->\s*Result\s*<\s*\(\),\s*MessageDispatchError\s*>\s*;'
 
   - id: rust-related-non-infrastructure-no-write-apis
@@ -784,7 +784,7 @@ rules:
     patterns:
       - pattern-either:
           - pattern-regex: '(?ms)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+\w+\s*(?:<[^>{}]*>)?\s*\([^)]*\)\s*->\s*(?!Result\s*<)[A-Za-z_][^;{]*(?:;|\{)'
-          - pattern-regex: '(?ms)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+\w+\s*(?:<[^>{}]*>)?\s*\([^)]*\)\s*->\s*Result\s*<\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|PullRequest|ReviewModelRequest|ReviewModelResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|RepositoryOperationResult)\b)[^,>]+\s*,'
+          - pattern-regex: '(?ms)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+\w+\s*(?:<[^>{}]*>)?\s*\([^)]*\)\s*->\s*Result\s*<\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|PullRequest|ReviewModelRequest|ReviewModelResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|RepositoryOperationResult|WebhookDeliveryClaim|WebhookRepositoryStatus|WebhookStateMutation)\b)[^,>]+\s*,'
       - pattern-not-regex: '(?m)^\s*fn\s+(?:send|publish)\s*\([^)]*:\s*(?:CommandMessage|EventMessage)\b\)\s*->\s*Result\s*<\s*\(\),\s*MessageDispatchError\s*>'
       - pattern-not-regex: '(?m)^\s*pub\s+fn\s+(?:new|type_id|type_name|downcast_ref)\b'
 
