@@ -50,7 +50,9 @@ pub fn execute_store_credential(
     repository: Option<String>,
     credential: String,
 ) -> Result<StoreCredentialResponse, ReviewApplicationError> {
-    port.execute(StoreCredentialRequest::new(provider, repository, credential))
+    port.execute(StoreCredentialRequest::new(
+        provider, repository, credential,
+    ))
 }
 
 pub fn execute_webhook_review(
