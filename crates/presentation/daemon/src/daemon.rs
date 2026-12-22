@@ -48,7 +48,9 @@ impl<'a> Daemon<'a> {
             let response = Response::from_data(outcome.body)
                 .with_status_code(StatusCode(outcome.status))
                 .with_header(Header::from_bytes(b"Connection", b"close").expect("valid header"));
-            request.respond(response).map_err(io::Error::other)?;
+            if let Err(error) = request.respond(response) {
+                eprintln!("webhook response failed: {error}");
+            }
         }
         Ok(())
     }
