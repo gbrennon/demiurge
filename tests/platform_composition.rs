@@ -1,7 +1,6 @@
 mod tests {
     use std::{
         env,
-        io::Read,
         process::Command,
         thread,
         time::{SystemTime, UNIX_EPOCH},
