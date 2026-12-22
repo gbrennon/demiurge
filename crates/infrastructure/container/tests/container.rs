@@ -61,20 +61,18 @@ mod tests {
         directory.path().join("settings.toml")
     }
 
-    fn write_settings(directory: &TempDir) -> PathBuf {
-        let path = settings_path(directory);
-        fs::write(
-            &path,
-            r#"
+    const SETTINGS: &str = r#"
 [llm]
 endpoint = "http://llm.example.test"
 model = "test-model"
 
 [git_host]
 endpoint = "https://git.example.test"
-"#,
-        )
-        .expect("settings write");
+"#;
+
+    fn write_settings(directory: &TempDir) -> PathBuf {
+        let path = settings_path(directory);
+        fs::write(&path, SETTINGS).expect("settings write");
         path
     }
 
@@ -112,12 +110,10 @@ endpoint = "https://git.example.test"
         let container = Container::from_settings_path(write_settings(&settings_directory))
             .expect("container construction");
 
-        let _llm = container.provide_llm();
-        let _git_host = container.provide_git_host();
-        let _vcs = container.provide_vcs();
         let _review_service = container.provide_review_service();
-        let _plan_service = container.provide_plan_review_service();
-        let _execute_service = container.provide_execute_review_service();
+        let _platform_service = container
+            .provide_platform_review_service()
+            .expect("platform service");
         assert!(credentials_path(xdg_directory.path()).is_file());
     }
 
