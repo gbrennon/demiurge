@@ -15,12 +15,14 @@ mod pull_request_review_generated;
 mod pull_request_review_published;
 mod review_port;
 mod review_pull_request;
+mod webhook_review_port;
 
 pub use command_handler::CommandHandler;
 pub use discover_review_candidates_port::DiscoverReviewCandidatesPort;
 pub use dtos::{
     DiscoverReviewCandidatesRequest, DiscoverReviewCandidatesResponse, ExecuteReviewRequest,
     ExecuteReviewResponse, PlanReviewRequest, PlanReviewResponse, ReviewRequest, ReviewResponse,
+    WebhookReviewRequest, WebhookReviewResponse, WebhookReviewStatus,
 };
 pub use errors::ReviewApplicationError;
 pub use event_handler::EventHandler;
@@ -37,6 +39,22 @@ pub use pull_request_review_generated::PullRequestReviewGenerated;
 pub use pull_request_review_published::PullRequestReviewPublished;
 pub use review_port::ReviewPort;
 pub use review_pull_request::ReviewPullRequest;
+pub use webhook_review_port::WebhookReviewPort;
+
+pub fn execute_webhook_review(
+    port: &dyn WebhookReviewPort,
+    delivery_id: String,
+    action: String,
+    repository: String,
+    pull_request_number: u64,
+) -> Result<WebhookReviewResponse, ReviewApplicationError> {
+    port.execute(WebhookReviewRequest::new(
+        delivery_id,
+        action,
+        repository,
+        pull_request_number,
+    ))
+}
 
 pub fn execute_platform_review(
     port: &dyn PlatformReviewPort,
