@@ -17,6 +17,9 @@ mod review_model_response;
 mod review_verdict;
 mod reviewer_id;
 mod revision_id;
+mod webhook_delivery_claim;
+mod webhook_repository_status;
+mod webhook_state_mutation;
 
 pub use agent_capability::AgentCapability;
 pub use agent_id::AgentId;
@@ -37,3 +40,6 @@ pub use review_model_response::{ReviewModelResponse, STOP_FINISH_REASON};
 pub use review_verdict::ReviewVerdict;
 pub use reviewer_id::ReviewerId;
 pub use revision_id::RevisionId;
+pub use webhook_delivery_claim::WebhookDeliveryClaim;
+pub use webhook_repository_status::WebhookRepositoryStatus;
+pub use webhook_state_mutation::WebhookStateMutation;
