@@ -1,56 +1,184 @@
-use ports_inbound::{ReviewPort, execute_review};
-use std::io::{self, BufRead};
+use std::io;
+
+use hmac::{Hmac, Mac};
+use ports_inbound::{WebhookReviewPort, WebhookReviewStatus, execute_webhook_review};
+use serde::Deserialize;
+use sha2::Sha256;
+use tiny_http::{Header, Response, Server, StatusCode};
+
+type HmacSha256 = Hmac<Sha256>;
+
+#[derive(Debug, Deserialize)]
+struct WebhookPayload {
+    action: String,
+    number: u64,
+    repository: RepositoryPayload,
+}
+
+#[derive(Debug, Deserialize)]
+struct RepositoryPayload {
+    full_name: String,
+}
 
 pub struct Daemon<'a> {
-    port: &'a dyn ReviewPort,
+    port: &'a dyn WebhookReviewPort,
+    path: String,
+    secret: String,
 }
 
 impl<'a> Daemon<'a> {
-    pub fn new(port: &'a dyn ReviewPort) -> Self {
-        Self { port }
+    pub fn new(port: &'a dyn WebhookReviewPort, path: String, secret: String) -> Self {
+        Self { port, path, secret }
     }
 
-    pub fn run<R, F>(&self, input: R, emit: F) -> io::Result<()>
-    where
-        R: BufRead,
-        F: Fn(String) -> io::Result<()>,
-    {
-        for line in input.lines() {
-            emit(self.process_line(&line?))?;
+    pub fn run(&self, bind: &str) -> io::Result<()> {
+        let server = Server::http(bind).map_err(io::Error::other)?;
+        for mut request in server.incoming_requests() {
+            let mut body = Vec::new();
+            let result = request.as_reader().read_to_end(&mut body);
+            let outcome = match result {
+                Ok(_) => self.process_request(
+                    request.method().as_str(),
+                    request.url(),
+                    request.headers(),
+                    &body,
+                ),
+                Err(error) => Outcome::error(500, error.to_string()),
+            };
+            let response = Response::from_data(outcome.body)
+                .with_status_code(StatusCode(outcome.status))
+                .with_header(Header::from_bytes(b"Connection", b"close").expect("valid header"));
+            if let Err(error) = request.respond(response) {
+                eprintln!("webhook response failed: {error}");
+            }
         }
         Ok(())
     }
 
-    fn process_line(&self, line: &str) -> String {
-        match Self::parse_request(line) {
-            Ok((repository, pull_request_number, title, diff)) => {
-                execute_review(self.port, repository, pull_request_number, title, diff)
-                    .map(|response| format!("{response}\n"))
-                    .unwrap_or_else(|error| format!("error: {error:?}\n"))
-            }
-            Err(error) => format!("error: {error}\n"),
+    fn process_request(
+        &self,
+        method: &str,
+        path: &str,
+        headers: &[tiny_http::Header],
+        body: &[u8],
+    ) -> Outcome {
+        if let Err(outcome) = validate_route(method, path, &self.path) {
+            return outcome;
+        }
+        let (delivery_id, signature) = match request_metadata(headers) {
+            Ok(metadata) => metadata,
+            Err(outcome) => return outcome,
+        };
+        if !valid_signature(&self.secret, signature, body) {
+            return Outcome::unauthorized();
+        }
+        let payload = match parse_payload(body) {
+            Ok(payload) => payload,
+            Err(outcome) => return outcome,
+        };
+        self.dispatch(delivery_id, payload)
+    }
+
+    fn dispatch(&self, delivery_id: String, payload: WebhookPayload) -> Outcome {
+        match execute_webhook_review(
+            self.port,
+            delivery_id,
+            payload.action,
+            payload.repository.full_name,
+            payload.number,
+        ) {
+            Ok(response) => match response.status() {
+                WebhookReviewStatus::Ignored => Outcome::ignored(),
+                WebhookReviewStatus::Reviewed => Outcome::empty(200),
+            },
+            Err(error) => Outcome::error(500, format!("review failed: {error:?}")),
+        }
+    }
+}
+
+fn validate_route(method: &str, path: &str, configured_path: &str) -> Result<(), Outcome> {
+    if method != "POST" {
+        return Err(Outcome::error(405, "method not allowed"));
+    }
+    if path != configured_path {
+        return Err(Outcome::error(404, "not found"));
+    }
+    Ok(())
+}
+
+fn request_metadata(headers: &[tiny_http::Header]) -> Result<(String, &str), Outcome> {
+    if !has_header(headers, "Content-Type", "application/json") {
+        return Err(Outcome::error(400, "content type must be application/json"));
+    }
+    let event = header_value(headers, "X-Gitea-Event")
+        .ok_or_else(|| Outcome::error(400, "event header is required"))?;
+    if event != "pull_request" {
+        return Err(Outcome::ignored());
+    }
+    let delivery_id = header_value(headers, "X-Gitea-Delivery")
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| Outcome::error(400, "delivery id is required"))?
+        .to_owned();
+    let signature = header_value(headers, "X-Gitea-Signature").ok_or_else(Outcome::unauthorized)?;
+    Ok((delivery_id, signature))
+}
+
+fn parse_payload(body: &[u8]) -> Result<WebhookPayload, Outcome> {
+    match serde_json::from_slice::<WebhookPayload>(body) {
+        Ok(payload) if !payload.action.is_empty() && !payload.repository.full_name.is_empty() => {
+            Ok(payload)
+        }
+        _ => Err(Outcome::error(400, "invalid webhook payload")),
+    }
+}
+
+struct Outcome {
+    status: u16,
+    body: Vec<u8>,
+}
+
+impl Outcome {
+    fn empty(status: u16) -> Self {
+        Self {
+            status,
+            body: Vec::new(),
         }
     }
 
-    fn parse_request(line: &str) -> Result<(String, u64, String, String), &'static str> {
-        let (repository, remainder) = line
-            .split_once('\t')
-            .ok_or("expected repository, number, title, and diff")?;
-        let (number, remainder) = remainder
-            .split_once('\t')
-            .ok_or("expected repository, number, title, and diff")?;
-        let (title, diff) = remainder
-            .split_once('\t')
-            .ok_or("expected repository, number, title, and diff")?;
-        let pull_request_number = number
-            .parse::<u64>()
-            .map_err(|_| "pull request number must be an integer")?;
-
-        Ok((
-            repository.to_owned(),
-            pull_request_number,
-            title.to_owned(),
-            diff.to_owned(),
-        ))
+    fn ignored() -> Self {
+        Self::empty(204)
     }
+
+    fn unauthorized() -> Self {
+        Self::error(401, "invalid signature")
+    }
+
+    fn error(status: u16, message: impl Into<String>) -> Self {
+        Self {
+            status,
+            body: message.into().into_bytes(),
+        }
+    }
+}
+
+fn header_value<'a>(headers: &'a [tiny_http::Header], name: &str) -> Option<&'a str> {
+    headers
+        .iter()
+        .find(|header| header.field.as_str().as_str().eq_ignore_ascii_case(name))
+        .map(|header| header.value.as_str())
+}
+
+fn has_header(headers: &[tiny_http::Header], name: &str, expected: &str) -> bool {
+    header_value(headers, name).is_some_and(|value| value == expected)
+}
+
+fn valid_signature(secret: &str, signature: &str, body: &[u8]) -> bool {
+    let Ok(expected) = hex::decode(signature) else {
+        return false;
+    };
+    let Ok(mut mac) = HmacSha256::new_from_slice(secret.as_bytes()) else {
+        return false;
+    };
+    mac.update(body);
+    mac.verify_slice(&expected).is_ok()
 }

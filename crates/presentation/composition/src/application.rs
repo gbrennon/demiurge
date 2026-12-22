@@ -1,12 +1,4 @@
-use std::{
-    cell::RefCell,
-    env,
-    error::Error,
-    ffi::OsString,
-    io::{self, BufReader, Write},
-    path::PathBuf,
-    time::Duration,
-};
+use std::{cell::RefCell, env, error::Error, ffi::OsString, io, path::PathBuf, time::Duration};
 
 use clap::Parser;
 use cli::{Cli, CliError};
@@ -17,7 +9,7 @@ use crossterm::{
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
 use daemon::Daemon;
-use ports_inbound::{PlatformReviewPort, ReviewPort};
+use ports_inbound::{PlatformReviewPort, ReviewPort, WebhookReviewPort};
 use ratatui::{Terminal, backend::CrosstermBackend};
 use tui::{TuiModel, TuiRenderer};
 
@@ -130,8 +122,9 @@ impl Application {
                 self.run_platform_review(&platform_service)
             }
             "daemon" => {
-                let review_service = container.provide_review_service();
-                self.run_daemon(&review_service)
+                let (bind, path, secret) = container.webhook_runtime_settings()?;
+                let webhook_service = container.provide_webhook_review_service()?;
+                self.run_daemon(&webhook_service, &bind, path, secret)
             }
             "tui" => {
                 let review_service = container.provide_review_service();
@@ -164,13 +157,14 @@ impl Application {
         Ok(())
     }
 
-    fn run_daemon(&self, port: &dyn ReviewPort) -> Result<(), CompositionError> {
-        let input = BufReader::new(io::stdin().lock());
-        let output = RefCell::new(io::stdout().lock());
-        Daemon::new(port).run(input, |line| {
-            output.borrow_mut().write_all(line.as_bytes())?;
-            output.borrow_mut().flush()
-        })?;
+    fn run_daemon(
+        &self,
+        port: &dyn WebhookReviewPort,
+        bind: &str,
+        path: String,
+        secret: String,
+    ) -> Result<(), CompositionError> {
+        Daemon::new(port, path, secret).run(bind)?;
         Ok(())
     }
 

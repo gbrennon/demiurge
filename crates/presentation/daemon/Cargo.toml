@@ -8,5 +8,11 @@ license = "MIT OR Apache-2.0"
 path = "src/lib.rs"
 
 [dependencies]
+hex = "0.4"
+hmac = "0.12"
 ports-inbound = { path = "../../application/ports-inbound" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tiny_http = "0.12"
 
