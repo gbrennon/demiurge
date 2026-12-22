@@ -14,6 +14,9 @@ mod tests {
         RepositoryPath, WebhookDeliveryClaim, WebhookRepositoryStatus, WebhookStateMutation,
     };
 
+    type PublishedComments = Arc<Mutex<Vec<String>>>;
+    type CompletedDeliveries = Arc<Mutex<usize>>;
+
     struct FakeReviewPort;
 
     impl ReviewExecutor for FakeReviewPort {
@@ -127,11 +130,7 @@ mod tests {
     fn service(
         configured: bool,
         claim: WebhookDeliveryClaim,
-    ) -> (
-        WebhookReviewService,
-        Arc<Mutex<Vec<String>>>,
-        Arc<Mutex<usize>>,
-    ) {
+    ) -> (WebhookReviewService, PublishedComments, CompletedDeliveries) {
         let published = Arc::new(Mutex::new(Vec::new()));
         let completed = Arc::new(Mutex::new(0));
         (
