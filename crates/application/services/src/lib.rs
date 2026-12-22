@@ -20,4 +20,4 @@ pub use pull_request_review_generated_handler::PullRequestReviewGeneratedHandler
 pub use pull_request_review_published_handler::PullRequestReviewPublishedHandler;
 pub use review_pull_request_handler::ReviewPullRequestHandler;
 pub use review_service::ReviewService;
-pub use webhook_review_service::{ReviewExecutor, WebhookReviewService};
+pub use webhook_review_service::WebhookReviewService;

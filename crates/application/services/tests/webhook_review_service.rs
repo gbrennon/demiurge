@@ -2,77 +2,36 @@
 mod tests {
     use std::sync::{Arc, Mutex};
 
-    use aggregates::PullRequest;
     use ports_inbound::{
-        ReviewApplicationError, ReviewRequest, ReviewResponse, WebhookReviewPort,
-        WebhookReviewRequest, WebhookReviewStatus,
+        PlatformReviewPort, PlatformReviewRequest, PlatformReviewResponse, ReviewApplicationError,
+        WebhookReviewPort, WebhookReviewRequest, WebhookReviewStatus,
     };
-    use ports_outbound::{PullRequestError, PullRequestPort, WebhookStateError, WebhookStatePort};
-    use services::{ReviewExecutor, WebhookReviewService};
+    use ports_outbound::{WebhookStateError, WebhookStatePort};
+    use services::WebhookReviewService;
     use value_objects::{
-        BranchName, CommitSha, NonEmptyText, PullRequestId, RepositoryOperationResult,
-        RepositoryPath, WebhookDeliveryClaim, WebhookRepositoryStatus, WebhookStateMutation,
+        NonEmptyText, RepositoryPath, WebhookDeliveryClaim, WebhookRepositoryStatus,
+        WebhookStateMutation,
     };
 
-    type PublishedComments = Arc<Mutex<Vec<String>>>;
-    type CompletedDeliveries = Arc<Mutex<usize>>;
-
-    struct FakeReviewPort;
-
-    impl ReviewExecutor for FakeReviewPort {
-        fn execute_review(
-            &self,
-            _request: ReviewRequest,
-        ) -> Result<ReviewResponse, ReviewApplicationError> {
-            Ok(ReviewResponse::new("review body".to_owned()))
-        }
+    struct FakePlatformReviewPort {
+        calls: Arc<Mutex<usize>>,
+        fail_first: Arc<Mutex<bool>>,
     }
 
-    struct FakePullRequestPort {
-        published: Arc<Mutex<Vec<String>>>,
-    }
-
-    impl PullRequestPort for FakePullRequestPort {
-        fn fetch_pull_request(
+    impl PlatformReviewPort for FakePlatformReviewPort {
+        fn execute(
             &self,
-            _owner: &NonEmptyText,
-            _repository: &NonEmptyText,
-            _number: &PullRequestId,
-        ) -> Result<PullRequest, PullRequestError> {
-            Ok(PullRequest::new(
-                PullRequestId::new("1").expect("id is valid"),
-                NonEmptyText::new("Add webhook review").expect("title is valid"),
-                BranchName::new("feature/webhook").expect("branch is valid"),
-                BranchName::new("main").expect("branch is valid"),
-                CommitSha::new("abc123").expect("commit is valid"),
-            ))
-        }
-
-        fn fetch_pull_request_diff(
-            &self,
-            _owner: &NonEmptyText,
-            _repository: &NonEmptyText,
-            _number: &PullRequestId,
-        ) -> Result<RepositoryOperationResult, PullRequestError> {
-            Ok(RepositoryOperationResult::new(
-                Some(0),
-                "diff".to_owned(),
-                String::new(),
-            ))
-        }
-
-        fn publish_review_comment(
-            &self,
-            _owner: &NonEmptyText,
-            repository: &NonEmptyText,
-            number: &PullRequestId,
-            _body: &NonEmptyText,
-        ) -> Result<NonEmptyText, PullRequestError> {
-            self.published
-                .lock()
-                .expect("published lock is available")
-                .push(format!("{}/{}", repository.as_str(), number.as_str()));
-            Ok(NonEmptyText::new("comment-1").expect("comment id is valid"))
+            _request: PlatformReviewRequest,
+        ) -> Result<PlatformReviewResponse, ReviewApplicationError> {
+            *self.calls.lock().expect("calls lock is available") += 1;
+            let mut fail_first = self.fail_first.lock().expect("failure lock is available");
+            if *fail_first {
+                *fail_first = false;
+                return Err(ReviewApplicationError::Workflow(
+                    "downstream failed".to_owned(),
+                ));
+            }
+            Ok(PlatformReviewResponse::new("reviewed".to_owned()))
         }
     }
 
@@ -80,6 +39,7 @@ mod tests {
         configured: bool,
         claim: WebhookDeliveryClaim,
         completed: Arc<Mutex<usize>>,
+        failed: Arc<Mutex<usize>>,
     }
 
     impl WebhookStatePort for FakeWebhookStatePort {
@@ -123,88 +83,133 @@ mod tests {
             _delivery_id: &NonEmptyText,
             _error: &NonEmptyText,
         ) -> Result<WebhookStateMutation, WebhookStateError> {
+            *self.failed.lock().expect("failed lock is available") += 1;
             Ok(WebhookStateMutation::new())
         }
     }
 
-    fn service(
-        configured: bool,
-        claim: WebhookDeliveryClaim,
-    ) -> (WebhookReviewService, PublishedComments, CompletedDeliveries) {
-        let published = Arc::new(Mutex::new(Vec::new()));
+    struct Fixture {
+        service: WebhookReviewService,
+        calls: Arc<Mutex<usize>>,
+        completed: Arc<Mutex<usize>>,
+        failed: Arc<Mutex<usize>>,
+    }
+
+    fn fixture(configured: bool, claim: WebhookDeliveryClaim, fail_first: bool) -> Fixture {
+        let calls = Arc::new(Mutex::new(0));
         let completed = Arc::new(Mutex::new(0));
-        (
-            WebhookReviewService::new(
-                Box::new(FakeReviewPort),
-                Box::new(FakePullRequestPort {
-                    published: Arc::clone(&published),
+        let failed = Arc::new(Mutex::new(0));
+        Fixture {
+            service: WebhookReviewService::new(
+                Box::new(FakePlatformReviewPort {
+                    calls: Arc::clone(&calls),
+                    fail_first: Arc::new(Mutex::new(fail_first)),
                 }),
                 Box::new(FakeWebhookStatePort {
                     configured,
                     claim,
                     completed: Arc::clone(&completed),
+                    failed: Arc::clone(&failed),
                 }),
             ),
-            published,
+            calls,
             completed,
-        )
+            failed,
+        }
     }
 
-    fn request() -> WebhookReviewRequest {
+    fn request(action: &str) -> WebhookReviewRequest {
         WebhookReviewRequest::new(
             "delivery-1".to_owned(),
-            "opened".to_owned(),
+            action.to_owned(),
             "acme/demo".to_owned(),
             42,
         )
     }
 
     #[test]
-    fn reviews_configured_webhook_and_completes_delivery() {
-        let (service, published, completed) = service(true, WebhookDeliveryClaim::Accepted);
+    fn configured_opened_review_invokes_platform_once() {
+        let fixture = fixture(true, WebhookDeliveryClaim::Accepted, false);
 
-        let response = service.execute(request()).expect("webhook review succeeds");
+        let response = fixture
+            .service
+            .execute(request("opened"))
+            .expect("webhook review succeeds");
 
         assert_eq!(response.status(), WebhookReviewStatus::Reviewed);
+        assert_eq!(*fixture.calls.lock().expect("calls lock is available"), 1);
         assert_eq!(
-            published
+            *fixture
+                .completed
                 .lock()
-                .expect("published lock is available")
-                .as_slice(),
-            ["demo/42"]
+                .expect("completed lock is available"),
+            1
         );
-        assert_eq!(*completed.lock().expect("completed lock is available"), 1);
     }
 
     #[test]
-    fn ignores_unconfigured_repository() {
-        let (service, published, completed) = service(false, WebhookDeliveryClaim::Accepted);
+    fn duplicate_completed_delivery_does_not_invoke_platform() {
+        let fixture = fixture(true, WebhookDeliveryClaim::AlreadyCompleted, false);
 
-        let response = service.execute(request()).expect("webhook is ignored");
+        let response = fixture
+            .service
+            .execute(request("opened"))
+            .expect("duplicate is ignored");
 
         assert_eq!(response.status(), WebhookReviewStatus::Ignored);
-        assert!(
-            published
-                .lock()
-                .expect("published lock is available")
-                .is_empty()
-        );
-        assert_eq!(*completed.lock().expect("completed lock is available"), 0);
+        assert_eq!(*fixture.calls.lock().expect("calls lock is available"), 0);
     }
 
     #[test]
-    fn ignores_already_claimed_delivery() {
-        let (service, published, completed) = service(true, WebhookDeliveryClaim::AlreadyCompleted);
+    fn unconfigured_and_unsupported_requests_are_ignored() {
+        let unconfigured = fixture(false, WebhookDeliveryClaim::Accepted, false);
+        let unsupported = fixture(true, WebhookDeliveryClaim::Accepted, false);
 
-        let response = service.execute(request()).expect("duplicate is ignored");
-
-        assert_eq!(response.status(), WebhookReviewStatus::Ignored);
-        assert!(
-            published
-                .lock()
-                .expect("published lock is available")
-                .is_empty()
+        assert_eq!(
+            unconfigured
+                .service
+                .execute(request("opened"))
+                .expect("unconfigured is ignored")
+                .status(),
+            WebhookReviewStatus::Ignored
         );
-        assert_eq!(*completed.lock().expect("completed lock is available"), 0);
+        assert_eq!(
+            unsupported
+                .service
+                .execute(request("closed"))
+                .expect("unsupported action is ignored")
+                .status(),
+            WebhookReviewStatus::Ignored
+        );
+        assert_eq!(
+            *unconfigured.calls.lock().expect("calls lock is available"),
+            0
+        );
+        assert_eq!(
+            *unsupported.calls.lock().expect("calls lock is available"),
+            0
+        );
+    }
+
+    #[test]
+    fn failed_delivery_is_retried_on_next_request() {
+        let fixture = fixture(true, WebhookDeliveryClaim::Accepted, true);
+
+        assert!(fixture.service.execute(request("opened")).is_err());
+        let response = fixture
+            .service
+            .execute(request("opened"))
+            .expect("retry succeeds");
+
+        assert_eq!(response.status(), WebhookReviewStatus::Reviewed);
+        assert_eq!(*fixture.calls.lock().expect("calls lock is available"), 2);
+        assert_eq!(*fixture.failed.lock().expect("failed lock is available"), 1);
+        assert_eq!(
+            *fixture
+                .completed
+                .lock()
+                .expect("completed lock is available"),
+            1
+        );
     }
 }

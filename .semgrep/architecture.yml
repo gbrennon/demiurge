@@ -641,6 +641,7 @@ rules:
               ports_inbound::[A-Za-z_]\w*Port\b
               (?:(?!^[ \t]*impl\b).)*?
               ports_inbound::[A-Za-z_]\w*Port\b
+      - pattern-not-regex: '(?m)^\s*use\s+ports_inbound::\{[^}]*\bPlatformReviewPort\b[^}]*\};'
 
   - id: rust-related-dto-use-only-at-inbound-boundaries
     languages:

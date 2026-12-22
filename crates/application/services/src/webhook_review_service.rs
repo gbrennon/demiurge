@@ -1,153 +1,55 @@
 use ports_inbound::{
-    ReviewApplicationError, ReviewRequest, ReviewResponse, WebhookReviewPort, WebhookReviewRequest,
-    WebhookReviewResponse, WebhookReviewStatus,
+    PlatformReviewPort, PlatformReviewRequest, ReviewApplicationError, WebhookReviewPort,
+    WebhookReviewRequest, WebhookReviewResponse, WebhookReviewStatus,
 };
-use ports_outbound::{PullRequestPort, WebhookStatePort};
-use value_objects::{
-    NonEmptyText, PullRequestId, RepositoryPath, WebhookDeliveryClaim, WebhookRepositoryStatus,
-};
+use ports_outbound::{WebhookStateError, WebhookStatePort};
+use value_objects::{NonEmptyText, RepositoryPath, WebhookDeliveryClaim, WebhookRepositoryStatus};
 
 pub struct WebhookReviewService {
-    review: Box<dyn ReviewExecutor>,
-    pull_request: Box<dyn PullRequestPort>,
+    platform_review: Box<dyn PlatformReviewPort>,
     state: Box<dyn WebhookStatePort>,
-}
-
-type ReviewTarget = (NonEmptyText, NonEmptyText, PullRequestId);
-
-pub trait ReviewExecutor {
-    fn execute_review(
-        &self,
-        request: ReviewRequest,
-    ) -> Result<ReviewResponse, ReviewApplicationError>;
 }
 
 impl WebhookReviewService {
     pub fn new(
-        review: Box<dyn ReviewExecutor>,
-        pull_request: Box<dyn PullRequestPort>,
+        platform_review: Box<dyn PlatformReviewPort>,
         state: Box<dyn WebhookStatePort>,
     ) -> Self {
         Self {
-            review,
-            pull_request,
+            platform_review,
             state,
         }
     }
 
-    fn parse_repository(
-        repository: &str,
-    ) -> Result<(NonEmptyText, NonEmptyText), ReviewApplicationError> {
-        let (owner, name) = repository
-            .split_once('/')
-            .ok_or_else(|| Self::workflow("repository must use owner/name format"))?;
-        let owner = NonEmptyText::new(owner.to_owned())
-            .map_err(|error| Self::workflow(format!("{error:?}")))?;
-        let name = NonEmptyText::new(name.to_owned())
-            .map_err(|error| Self::workflow(format!("{error:?}")))?;
-        Ok((owner, name))
-    }
-
-    fn parse_number(number: u64) -> Result<PullRequestId, ReviewApplicationError> {
-        PullRequestId::new(number.to_string()).map_err(|error| Self::workflow(format!("{error:?}")))
+    fn is_review_action(action: &str) -> bool {
+        matches!(action, "opened" | "reopened" | "synchronize")
     }
 
     fn workflow(message: impl Into<String>) -> ReviewApplicationError {
         ReviewApplicationError::Workflow(message.into())
     }
 
-    fn failure_text(message: &str) -> NonEmptyText {
-        NonEmptyText::new(message.to_owned())
-            .unwrap_or_else(|_| NonEmptyText::new("webhook review failed").expect("valid text"))
+    fn state_error(error: WebhookStateError) -> ReviewApplicationError {
+        Self::workflow(error.message().to_owned())
     }
 
     fn fail_delivery(&self, delivery_id: &NonEmptyText, message: String) -> ReviewApplicationError {
-        let _ = self
-            .state
-            .fail_delivery(delivery_id, &Self::failure_text(&message));
+        let error = NonEmptyText::new(message.clone())
+            .unwrap_or_else(|_| NonEmptyText::new("webhook review failed").expect("valid text"));
+        let _ = self.state.fail_delivery(delivery_id, &error);
         Self::workflow(message)
     }
 
-    fn claim_delivery(
-        &self,
-        delivery_id: &NonEmptyText,
-        action: &NonEmptyText,
-        repository: &RepositoryPath,
-    ) -> Result<bool, ReviewApplicationError> {
-        let status = self
-            .state
-            .is_configured(repository)
-            .map_err(|error| self.fail_delivery(delivery_id, error.message().to_owned()))?;
-        if status == WebhookRepositoryStatus::Unconfigured {
-            return Ok(false);
-        }
-        let claim = self
-            .state
-            .begin_delivery(delivery_id, repository, action)
-            .map_err(|error| self.fail_delivery(delivery_id, error.message().to_owned()))?;
-        Ok(claim == WebhookDeliveryClaim::Accepted)
-    }
-
-    fn fetch_review_request(
-        &self,
+    fn parse_request(
         request: &WebhookReviewRequest,
-        delivery_id: &NonEmptyText,
-        target: &ReviewTarget,
-    ) -> Result<ReviewRequest, ReviewApplicationError> {
-        let (owner, name, number) = target;
-        let pull_request = self
-            .pull_request
-            .fetch_pull_request(owner, name, number)
-            .map_err(|error| self.fail_delivery(delivery_id, format!("{error:?}")))?;
-        let diff = self
-            .pull_request
-            .fetch_pull_request_diff(owner, name, number)
-            .map_err(|error| self.fail_delivery(delivery_id, format!("{error:?}")))?;
-        Ok(ReviewRequest::new(
-            request.repository().to_owned(),
-            request.pull_request_number(),
-            pull_request.title().as_str().to_owned(),
-            diff.stdout().to_owned(),
-        ))
-    }
-
-    fn publish_review(
-        &self,
-        delivery_id: &NonEmptyText,
-        target: &ReviewTarget,
-        review: &ReviewResponse,
-    ) -> Result<(), ReviewApplicationError> {
-        let (owner, name, number) = target;
-        let body = NonEmptyText::new(review.content().to_owned())
-            .map_err(|error| self.fail_delivery(delivery_id, format!("{error:?}")))?;
-        self.pull_request
-            .publish_review_comment(owner, name, number, &body)
-            .map_err(|error| self.fail_delivery(delivery_id, format!("{error:?}")))?;
-        Ok(())
-    }
-
-    fn execute_review(
-        &self,
-        request: &WebhookReviewRequest,
-        delivery_id: &NonEmptyText,
-    ) -> Result<WebhookReviewResponse, ReviewApplicationError> {
+    ) -> Result<(NonEmptyText, NonEmptyText, RepositoryPath), ReviewApplicationError> {
+        let delivery_id = NonEmptyText::new(request.delivery_id().to_owned())
+            .map_err(|error| Self::workflow(format!("{error:?}")))?;
+        let action = NonEmptyText::new(request.action().to_owned())
+            .map_err(|error| Self::workflow(format!("{error:?}")))?;
         let repository = RepositoryPath::new(request.repository().to_owned())
-            .map_err(|error| self.fail_delivery(delivery_id, format!("{error:?}")))?;
-        let (owner, name) = Self::parse_repository(repository.as_str())
-            .map_err(|error| self.fail_delivery(delivery_id, format!("{error:?}")))?;
-        let number = Self::parse_number(request.pull_request_number())
-            .map_err(|error| self.fail_delivery(delivery_id, format!("{error:?}")))?;
-        let target = (owner, name, number);
-        let review_request = self.fetch_review_request(request, delivery_id, &target)?;
-        let review = self
-            .review
-            .execute_review(review_request)
-            .map_err(|error| self.fail_delivery(delivery_id, format!("{error:?}")))?;
-        self.publish_review(delivery_id, &target, &review)?;
-        self.state
-            .complete_delivery(delivery_id)
-            .map_err(|error| self.fail_delivery(delivery_id, error.message().to_owned()))?;
-        Ok(WebhookReviewResponse::new(WebhookReviewStatus::Reviewed))
+            .map_err(|error| Self::workflow(format!("{error:?}")))?;
+        Ok((delivery_id, action, repository))
     }
 }
 
@@ -156,15 +58,35 @@ impl WebhookReviewPort for WebhookReviewService {
         &self,
         request: WebhookReviewRequest,
     ) -> Result<WebhookReviewResponse, ReviewApplicationError> {
-        let delivery_id = NonEmptyText::new(request.delivery_id().to_owned())
-            .map_err(|error| Self::workflow(format!("{error:?}")))?;
-        let action = NonEmptyText::new(request.action().to_owned())
-            .map_err(|error| self.fail_delivery(&delivery_id, format!("{error:?}")))?;
-        let repository = RepositoryPath::new(request.repository().to_owned())
-            .map_err(|error| self.fail_delivery(&delivery_id, format!("{error:?}")))?;
-        if !self.claim_delivery(&delivery_id, &action, &repository)? {
+        let (delivery_id, action, repository) = Self::parse_request(&request)?;
+        if !Self::is_review_action(action.as_str()) {
             return Ok(WebhookReviewResponse::new(WebhookReviewStatus::Ignored));
         }
-        self.execute_review(&request, &delivery_id)
+        let status = self
+            .state
+            .is_configured(&repository)
+            .map_err(Self::state_error)?;
+        if status == WebhookRepositoryStatus::Unconfigured {
+            return Ok(WebhookReviewResponse::new(WebhookReviewStatus::Ignored));
+        }
+        let claim = self
+            .state
+            .begin_delivery(&delivery_id, &repository, &action)
+            .map_err(Self::state_error)?;
+        if claim == WebhookDeliveryClaim::AlreadyCompleted {
+            return Ok(WebhookReviewResponse::new(WebhookReviewStatus::Ignored));
+        }
+        let review = self
+            .platform_review
+            .execute(PlatformReviewRequest::new(
+                repository.as_str().to_owned(),
+                request.pull_request_number(),
+            ))
+            .map_err(|error| self.fail_delivery(&delivery_id, format!("{error:?}")))?;
+        self.state
+            .complete_delivery(&delivery_id)
+            .map_err(|error| self.fail_delivery(&delivery_id, error.message().to_owned()))?;
+        let _ = review;
+        Ok(WebhookReviewResponse::new(WebhookReviewStatus::Reviewed))
     }
 }

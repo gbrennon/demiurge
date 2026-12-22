@@ -12,5 +12,3 @@ ports-inbound = { path = "../ports-inbound" }
 ports-outbound = { path = "../ports-outbound" }
 value-objects = { path = "../../domain/value-objects" }
 
-[dev-dependencies]
-aggregates = { path = "../../domain/aggregates" }
