@@ -17,3 +17,19 @@ pub enum CredentialError {
     #[error("credential database connection lock is poisoned")]
     ConnectionPoisoned,
 }
+
+#[derive(Debug, thiserror::Error)]
+pub enum WebhookStateError {
+    #[error("webhook state database connection failed")]
+    Connection(#[source] diesel::ConnectionError),
+    #[error("webhook state database operation failed")]
+    Database(#[source] diesel::result::Error),
+    #[error("webhook state database migration failed")]
+    Migration(#[source] Box<dyn std::error::Error + Send + Sync>),
+    #[error("webhook state database path is not valid UTF-8")]
+    InvalidDatabasePath,
+    #[error("webhook state database connection lock is poisoned")]
+    ConnectionPoisoned,
+    #[error("webhook repository state operation failed: {0}")]
+    RepositoryState(String),
+}
