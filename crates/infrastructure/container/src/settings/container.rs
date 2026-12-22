@@ -4,46 +4,114 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, mpsc};
 
 use super::Settings;
-use crate::errors::ContainerError;
+use crate::errors::{ContainerError, WebhookStateError};
 use crate::git_host_credentials::GitHostCredentials;
 use git_host::ForgejoGitHost;
 use llm::OpenAiCompatibleLlm;
 use message_bus::InMemoryMessageBus;
-use persistence::EncryptedCredentialStore;
-use ports_outbound::{PullRequestPort, ReviewModelPort};
+use persistence::{EncryptedCredentialStore, SqliteWebhookStateStore};
+use ports_outbound::{PullRequestPort, ReviewModelPort, WebhookStatePort};
 use services::{
     GeneratePullRequestReviewHandler, PlatformReviewService, PublishPullRequestReviewHandler,
     PullRequestFetchedHandler, PullRequestReviewGeneratedHandler,
     PullRequestReviewPublishedHandler, ReviewPullRequestHandler, ReviewService,
+    WebhookReviewService,
 };
+use value_objects::RepositoryPath;
 
 const ENCRYPTION_KEY_ENV: &str = "DEMIURGE_ENCRYPTION_KEY";
 const WEBHOOK_SECRET_ENV: &str = "DEMIURGE_WEBHOOK_SECRET";
 const XDG_CONFIG_HOME_ENV: &str = "XDG_CONFIG_HOME";
 const HOME_ENV: &str = "HOME";
 
+struct SharedWebhookStatePort(Arc<SqliteWebhookStateStore>);
+
+impl WebhookStatePort for SharedWebhookStatePort {
+    fn synchronize_repositories(
+        &self,
+        repositories: Vec<RepositoryPath>,
+    ) -> Result<value_objects::WebhookStateMutation, ports_outbound::WebhookStateError> {
+        self.0.synchronize_repositories(repositories)
+    }
+
+    fn is_configured(
+        &self,
+        repository: &RepositoryPath,
+    ) -> Result<value_objects::WebhookRepositoryStatus, ports_outbound::WebhookStateError> {
+        self.0.is_configured(repository)
+    }
+
+    fn begin_delivery(
+        &self,
+        delivery_id: &value_objects::NonEmptyText,
+        repository: &RepositoryPath,
+        action: &value_objects::NonEmptyText,
+    ) -> Result<value_objects::WebhookDeliveryClaim, ports_outbound::WebhookStateError> {
+        self.0.begin_delivery(delivery_id, repository, action)
+    }
+
+    fn complete_delivery(
+        &self,
+        delivery_id: &value_objects::NonEmptyText,
+    ) -> Result<value_objects::WebhookStateMutation, ports_outbound::WebhookStateError> {
+        self.0.complete_delivery(delivery_id)
+    }
+
+    fn fail_delivery(
+        &self,
+        delivery_id: &value_objects::NonEmptyText,
+        error: &value_objects::NonEmptyText,
+    ) -> Result<value_objects::WebhookStateMutation, ports_outbound::WebhookStateError> {
+        self.0.fail_delivery(delivery_id, error)
+    }
+}
+
 pub struct Container {
     settings: Settings,
     credentials: Arc<EncryptedCredentialStore>,
+    webhook_state: Arc<SqliteWebhookStateStore>,
 }
 
 impl Container {
     pub fn from_settings_path(path: impl AsRef<Path>) -> Result<Self, ContainerError> {
+        let settings = Settings::load(path)?;
+        let database_path = Self::credentials_path()?;
+        let credentials = Self::open_credentials(&database_path)?;
+        let webhook_state = SqliteWebhookStateStore::open(&database_path)
+            .map(Arc::new)
+            .map_err(ContainerError::RepositoryState)?;
+        let repositories = settings
+            .repository_names()
+            .into_iter()
+            .map(|repository| {
+                RepositoryPath::new(repository.clone()).map_err(|_| {
+                    ContainerError::InvalidSettings(format!(
+                        "repository must not be empty: {repository}"
+                    ))
+                })
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        webhook_state
+            .synchronize_repositories(repositories)
+            .map_err(|error| {
+                ContainerError::RepositoryState(WebhookStateError::RepositoryState(
+                    error.message().to_owned(),
+                ))
+            })?;
         Ok(Self {
-            settings: Settings::load(path)?,
-            credentials: Self::open_credentials()?,
+            settings,
+            credentials,
+            webhook_state,
         })
     }
 
-    fn open_credentials() -> Result<Arc<EncryptedCredentialStore>, ContainerError> {
+    fn open_credentials(path: &Path) -> Result<Arc<EncryptedCredentialStore>, ContainerError> {
         let encryption_key = Self::encryption_key()?;
-        let credentials_path = Self::credentials_path()?;
-        credentials_path
-            .parent()
+        path.parent()
             .map(fs::create_dir_all)
             .transpose()
             .map_err(ContainerError::CredentialDirectory)?;
-        EncryptedCredentialStore::open(&credentials_path, &encryption_key)
+        EncryptedCredentialStore::open(path, &encryption_key)
             .map(Arc::new)
             .map_err(ContainerError::Credential)
     }
@@ -80,6 +148,14 @@ impl Container {
         Self::register_generation_stage(&bus, self.provide_llm())?;
         Self::register_publish_stage(&bus, self.provide_git_host(), sender)?;
         Ok(PlatformReviewService::new(Box::new(bus), results))
+    }
+
+    pub fn provide_webhook_review_service(&self) -> Result<WebhookReviewService, ContainerError> {
+        let platform = self.provide_platform_review_service()?;
+        Ok(WebhookReviewService::new(
+            Box::new(platform),
+            Box::new(SharedWebhookStatePort(Arc::clone(&self.webhook_state))),
+        ))
     }
 
     pub fn webhook_runtime_settings(&self) -> Result<(String, String, String), ContainerError> {

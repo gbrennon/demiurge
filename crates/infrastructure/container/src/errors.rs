@@ -1,4 +1,4 @@
-pub use persistence::CredentialError;
+pub use persistence::{CredentialError, WebhookStateError};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ContainerError {
@@ -16,6 +16,8 @@ pub enum ContainerError {
     CredentialDirectory(#[source] std::io::Error),
     #[error("credential storage failed")]
     Credential(#[source] CredentialError),
+    #[error("webhook repository state storage failed")]
+    RepositoryState(#[source] WebhookStateError),
     #[error("home directory is unavailable")]
     HomeDirectoryUnavailable,
     #[error("message bus registration failed: {0}")]
