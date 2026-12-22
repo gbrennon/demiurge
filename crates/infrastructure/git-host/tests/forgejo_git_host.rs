@@ -2,7 +2,6 @@ mod tests {
     use aggregates::PullRequest;
     use git_host::{ForgejoGitHost, GitHostCredentialProvider};
     use ports_outbound::{PullRequestError, PullRequestPort};
-    use std::io::Read;
     use std::sync::{Arc, Mutex};
     use std::thread::{self, JoinHandle};
     use tiny_http::{Response, Server};
