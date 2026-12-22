@@ -22,7 +22,7 @@ The workspace contains four crates in each architectural layer plus the thin roo
 | Infrastructure | `crates/infrastructure/vcs` | `vcs` | Git CLI adapter for clone, diff, and fast-forward pull |
 | Presentation | `crates/presentation/composition` | `composition` | Runtime composition and mode dispatch |
 | Presentation | `crates/presentation/cli` | `cli` | One-shot command-line presentation |
-| Presentation | `crates/presentation/daemon` | `daemon` | Line-oriented standard-I/O presentation |
+| Presentation | `crates/presentation/daemon` | `daemon` | Signed Forgejo webhook HTTP presentation |
 | Presentation | `crates/presentation/tui` | `tui` | Compatibility terminal presentation |
 | Root | `src/main.rs` | `demiurge` | Thin binary entrypoint |
 
@@ -45,6 +45,7 @@ The [dependency-direction reference](architecture/dependency-direction.md) docum
 | Contract | Status | Implementation or use |
 | --- | --- | --- |
 | `ReviewPort` | **Active inbound contract** | `services::ReviewService` implements it; `ports_inbound::execute_review` calls it. |
+| `WebhookReviewPort` | **Active inbound contract** | `services::WebhookReviewService` implements it; `ports_inbound::execute_webhook_review` calls it. |
 | `DiscoverReviewCandidatesPort` | Declared, not production-wired | JSON-string request/response DTO pair is contract/test scaffolding; no service implementation. |
 | `PlanReviewPort` | Declared, not production-wired | `services::PlanReviewService` implements it, but no production runtime invokes it. |
 | `ExecuteReviewPort` | Declared, not production-wired | `services::ExecuteReviewService` implements it, but no production runtime invokes it. |
@@ -56,7 +57,7 @@ The JSON DTO/port pairs are declared and tested as contracts. They are not evide
 
 ## Implemented runtime sequence
 
-The production review path is one synchronous LLM request. `src/main.rs` calls `composition::run()`, which constructs and runs `composition::Application`; composition extracts arguments and configuration, constructs a `Container`, obtains `ReviewService` through `Container::provide_review_service`, and dispatches `review`, `daemon`, or compatibility `tui`.
+The one-shot review path is a synchronous LLM request. `src/main.rs` calls `composition::run()`, which constructs and runs `composition::Application`; composition extracts arguments and configuration, constructs a `Container`, and dispatches `review`, the signed Forgejo `daemon`, or compatibility `tui`. Daemon mode obtains `WebhookReviewService` and runtime settings from the container; the service coordinates the platform-review workflow and durable delivery state.
 
 ```text
 src/main.rs
@@ -67,26 +68,27 @@ composition::run()
     v
 composition::Application
     |
-    +--> cli / daemon / tui
+    +--> cli / tui
     |       |
     |       | repository, pull-request number, title, diff primitives
     |       v
     |   ports_inbound::execute_review(..., pull_request_number: u64, ...)
+    |
+    +--> daemon
     |       |
-    |       | ReviewRequest -> ReviewPort -> ReviewResponse
+    |       | signed Forgejo webhook primitives
     |       v
-    |   services::ReviewService
-    |       |
-    |       | LlmRequest
-    |       v
-    |   ports_outbound::LlmPort
+    |   ports_inbound::execute_webhook_review(...)
     |       |
     |       v
-    |   infrastructure::llm::OpenAiCompatibleLlm
+    |   services::WebhookReviewService
     |       |
-    |       | LlmResponse content
+    |       | platform review + durable delivery state
     |       v
-    |   plain text returned to CLI / daemon / TUI
+    |   ports_outbound::{PlatformReviewPort, WebhookStatePort}
+    |       |
+    |       v
+    |   platform review workflow
 ```
 
 `ReviewService` requires a normal stop finish reason and completion content to be present. The current application returns provider text; it does not parse that text into a `PullRequest`, `Review`, or `ReviewFinding`.
@@ -97,7 +99,10 @@ composition::Application
 - `--config PATH` selects an alternate TOML settings path.
 - `[llm]` supplies `endpoint` and `model`.
 - `[git_host]` supplies the Git-host `endpoint`.
-- `DEMIURGE_ENCRYPTION_KEY` is required in the external environment for the encrypted credential store; it is not a TOML setting.
+- `[daemon]` supplies `bind` and `path`.
+- Each `[[repositories]]` entry supplies a configured Forgejo `owner/name`.
+- `DEMIURGE_ENCRYPTION_KEY` is required for the encrypted credential store.
+- `DEMIURGE_WEBHOOK_SECRET` is required when daemon runtime settings are requested and authenticates the raw webhook body.
 
 `review --help` is handled before settings and credential loading.
 

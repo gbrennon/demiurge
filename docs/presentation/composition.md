@@ -8,11 +8,11 @@ Path: `crates/presentation/composition` · package: `composition`
 
 1. Extract `--config PATH` (or `--config=PATH`) from the argument vector. The default is `.config/demiurge/config.toml`.
 2. Handle `review --help` before settings, credential, or LLM loading.
-3. Construct `Container`, then obtain `ReviewService` through `Container::provide_review_service`.
-4. Dispatch `review`, `daemon`, or compatibility `tui`, passing the injected `ReviewPort` to each adapter.
-5. Return the plain-text result from the active one-shot flow.
+3. Construct `Container`; obtain `ReviewService` for `review`/`tui`, or obtain runtime webhook settings and `WebhookReviewService` for `daemon`.
+4. Dispatch `review`, signed Forgejo `daemon`, or compatibility `tui` while keeping concrete infrastructure adapters inside the composition root.
+5. Run the daemon HTTP server with the configured bind address, endpoint path, and external webhook secret.
 
-The ordinary presentation crates receive primitive values and call `ports_inbound::execute_review`; they do not construct DTOs or import concrete services.
+The ordinary presentation crates receive primitive values and call the appropriate inbound contract (`execute_review` or `execute_webhook_review`); they do not construct DTOs or import concrete services.
 
 ## Compatibility TUI environment
 

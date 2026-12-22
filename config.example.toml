@@ -1,0 +1,13 @@
+[llm]
+endpoint = "http://127.0.0.1:11434"
+model = "review-model"
+
+[git_host]
+endpoint = "https://codeberg.org"
+
+[daemon]
+bind = "127.0.0.1:8787"
+path = "/hooks/forgejo"
+
+[[repositories]]
+name = "acme/demo"

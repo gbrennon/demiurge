@@ -4,7 +4,7 @@ Presentation crates adapt user/automation input to application inbound contracts
 
 - [Composition](composition.md) — argument/config extraction, construction, and mode dispatch.
 - [CLI](cli.md) — `review` command presentation.
-- [Daemon](daemon.md) — tab-separated standard-I/O presentation.
+- [Daemon](daemon.md) — signed Forgejo webhook HTTP presentation.
 - [TUI](tui.md) — compatibility terminal presentation and environment inputs.
 
 The [canonical architecture](../architecture.md) and [application interaction](../application/interaction.md) describe the common one-shot flow.
