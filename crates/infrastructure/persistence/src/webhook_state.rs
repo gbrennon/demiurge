@@ -186,11 +186,9 @@ impl WebhookStatePort for SqliteWebhookStateStore {
                         repository.as_str(),
                         action.as_str(),
                     ),
-                    Some(status) => Self::claim_existing_delivery(
-                        connection,
-                        status,
-                        delivery_id.as_str(),
-                    ),
+                    Some(status) => {
+                        Self::claim_existing_delivery(connection, status, delivery_id.as_str())
+                    }
                 }
             })
             .map_err(|error| Self::port_error(WebhookStateError::Database(error)))
@@ -202,7 +200,8 @@ impl WebhookStatePort for SqliteWebhookStateStore {
     ) -> Result<WebhookStateMutation, ports_outbound::WebhookStateError> {
         let mut connection = self.lock_connection().map_err(Self::port_error)?;
         let updated = diesel::update(
-            deliveries::daemon_webhook_deliveries.filter(deliveries::delivery_id.eq(delivery_id.as_str())),
+            deliveries::daemon_webhook_deliveries
+                .filter(deliveries::delivery_id.eq(delivery_id.as_str())),
         )
         .set((
             deliveries::status.eq("completed"),
@@ -226,7 +225,8 @@ impl WebhookStatePort for SqliteWebhookStateStore {
     ) -> Result<WebhookStateMutation, ports_outbound::WebhookStateError> {
         let mut connection = self.lock_connection().map_err(Self::port_error)?;
         let updated = diesel::update(
-            deliveries::daemon_webhook_deliveries.filter(deliveries::delivery_id.eq(delivery_id.as_str())),
+            deliveries::daemon_webhook_deliveries
+                .filter(deliveries::delivery_id.eq(delivery_id.as_str())),
         )
         .set((
             deliveries::status.eq("failed"),
