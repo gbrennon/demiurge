@@ -33,6 +33,9 @@ composition = { path = "crates/presentation/composition" }
 
 
 [dev-dependencies]
+hex = "0.4"
+hmac = "0.12"
+sha2 = "0.10"
 tiny_http = "0.12"
 tempfile = "3"
 
