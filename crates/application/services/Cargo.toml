@@ -11,4 +11,3 @@ path = "src/lib.rs"
 ports-inbound = { path = "../ports-inbound" }
 ports-outbound = { path = "../ports-outbound" }
 value-objects = { path = "../../domain/value-objects" }
-
