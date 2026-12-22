@@ -75,4 +75,24 @@ mod tests {
         assert_eq!(request.credential(), "secret");
         assert_eq!(output, "true\n");
     }
+
+    #[test]
+    fn prints_false_when_credential_verification_fails() {
+        let port = RecordingStoreCredentialPort::returning(StoreCredentialResponse::new(false));
+
+        let output = Cli::run_store_credential(
+            [
+                "demiurge".to_owned(),
+                "store-credential".to_owned(),
+                "--provider".to_owned(),
+                "forgejo".to_owned(),
+                "--credential".to_owned(),
+                "secret".to_owned(),
+            ],
+            &port,
+        )
+        .expect("credential storage should succeed");
+
+        assert_eq!(output, "false\n");
+    }
 }
