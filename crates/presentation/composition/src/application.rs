@@ -17,7 +17,7 @@ use crossterm::{
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
 use daemon::Daemon;
-use ports_inbound::ReviewPort;
+use ports_inbound::{PlatformReviewPort, ReviewPort};
 use ratatui::{Terminal, backend::CrosstermBackend};
 use tui::{TuiModel, TuiRenderer};
 
@@ -111,17 +111,32 @@ impl Application {
         }
 
         let mode = selected_mode(&self.args)?;
-        if !matches!(mode, "review" | "daemon" | "tui") {
+        if !matches!(mode, "review" | "platform-review" | "daemon" | "tui") {
             return Err(CompositionError::InvalidMode);
         }
 
         let container = Container::from_settings_path(self.config_path.as_ref().unwrap())?;
-        let review_service = container.provide_review_service();
-        let port: &dyn ReviewPort = &review_service;
+        self.run_selected_mode(mode, &container)
+    }
+
+    fn run_selected_mode(&self, mode: &str, container: &Container) -> Result<(), CompositionError> {
         match mode {
-            "review" => self.run_review(port),
-            "daemon" => self.run_daemon(port),
-            "tui" => self.run_tui(port),
+            "review" => {
+                let review_service = container.provide_review_service();
+                self.run_review(&review_service)
+            }
+            "platform-review" => {
+                let platform_service = container.provide_platform_review_service()?;
+                self.run_platform_review(&platform_service)
+            }
+            "daemon" => {
+                let review_service = container.provide_review_service();
+                self.run_daemon(&review_service)
+            }
+            "tui" => {
+                let review_service = container.provide_review_service();
+                self.run_tui(&review_service)
+            }
             _ => Err(CompositionError::InvalidMode),
         }
     }
@@ -139,6 +154,12 @@ impl Application {
 
     fn run_review(&self, port: &dyn ReviewPort) -> Result<(), CompositionError> {
         let output = Cli::run_review(self.args.clone(), port)?;
+        print!("{output}");
+        Ok(())
+    }
+
+    fn run_platform_review(&self, port: &dyn PlatformReviewPort) -> Result<(), CompositionError> {
+        let output = Cli::run_platform_review(self.args.clone(), port)?;
         print!("{output}");
         Ok(())
     }

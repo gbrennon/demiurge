@@ -1,6 +1,6 @@
 use ports_outbound::PullRequestError;
 
-pub trait GitHostCredentialProvider {
+pub trait GitHostCredentialProvider: Send + Sync {
     fn token_for(&self, repository: &str) -> Result<Option<String>, PullRequestError>;
 }
 

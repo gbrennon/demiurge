@@ -25,6 +25,32 @@ mod tests {
             self.calls.lock().expect("calls lock").clone()
         }
 
+        fn request_server(
+            body: &'static str,
+        ) -> (String, JoinHandle<(String, Option<String>, String)>) {
+            let server = Server::http("127.0.0.1:0").expect("bind test server");
+            let address = server.server_addr();
+            let handle = thread::spawn(move || {
+                let mut request = server.recv().expect("accept test request");
+                let path = request.url().to_owned();
+                let authorization = request
+                    .headers()
+                    .iter()
+                    .find(|header| header.field.equiv("Authorization"))
+                    .map(|header| header.value.as_str().to_owned());
+                let mut request_body = String::new();
+                request
+                    .as_reader()
+                    .read_to_string(&mut request_body)
+                    .expect("read test request");
+                request
+                    .respond(Response::from_string(body))
+                    .expect("write test response");
+                (path, authorization, request_body)
+            });
+            (format!("http://{address}"), handle)
+        }
+
         fn response_server(body: &'static str) -> (String, JoinHandle<(String, Option<String>)>) {
             let server = Server::http("127.0.0.1:0").expect("bind test server");
             let address = server.server_addr();
@@ -154,5 +180,48 @@ mod tests {
             error,
             PullRequestError::Provider("Git host response omitted head.sha".to_owned())
         );
+    }
+
+    #[test]
+    fn fetches_pull_request_diff_with_authorization() {
+        let (endpoint, server) = IntegrationFixture::response_server("@@ -1 +1 @@");
+        let adapter = ForgejoGitHost::new(
+            endpoint,
+            Box::new(IntegrationFixture::credential_provider(Ok(Some(
+                "secret-token".to_owned(),
+            )))),
+        );
+
+        let (owner, repository, number) = request_parts();
+        let diff = adapter
+            .fetch_pull_request_diff(&owner, &repository, &number)
+            .expect("diff should parse");
+        let (path, authorization) = server.join().expect("test server should finish");
+
+        assert_eq!(path, "/api/v1/repos/acme/demo/pulls/7.diff");
+        assert_eq!(authorization.as_deref(), Some("token secret-token"));
+        assert_eq!(diff.stdout(), "@@ -1 +1 @@");
+    }
+
+    #[test]
+    fn publishes_review_comment_as_issue_comment() {
+        let (endpoint, server) = IntegrationFixture::request_server(r#"{}"#);
+        let adapter = ForgejoGitHost::new(
+            endpoint,
+            Box::new(IntegrationFixture::credential_provider(Ok(Some(
+                "secret-token".to_owned(),
+            )))),
+        );
+
+        let (owner, repository, number) = request_parts();
+        let body = NonEmptyText::new("No blocking findings.").expect("valid body");
+        adapter
+            .publish_review_comment(&owner, &repository, &number, &body)
+            .expect("comment should publish");
+        let (path, authorization, request_body) = server.join().expect("test server should finish");
+
+        assert_eq!(path, "/api/v1/repos/acme/demo/issues/7/comments");
+        assert_eq!(authorization.as_deref(), Some("token secret-token"));
+        assert_eq!(request_body, r#"{"body":"No blocking findings."}"#);
     }
 }

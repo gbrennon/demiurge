@@ -4,4 +4,5 @@ use ports_outbound::ReviewModelError;
 pub enum ReviewApplicationError {
     ReviewModel(ReviewModelError),
     InvalidCompletion(String),
+    Workflow(String),
 }

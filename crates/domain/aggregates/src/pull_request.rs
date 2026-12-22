@@ -32,6 +32,14 @@ impl PullRequest {
         }
     }
 
+    pub fn id(&self) -> &PullRequestId {
+        &self.id
+    }
+
+    pub fn title(&self) -> &NonEmptyText {
+        &self.title
+    }
+
     pub fn submit_review(&self, review: Review) -> Result<Self, DomainError> {
         match self
             .reviews

@@ -14,4 +14,6 @@ pub enum ContainerError {
     Credential(#[source] CredentialError),
     #[error("home directory is unavailable")]
     HomeDirectoryUnavailable,
+    #[error("message bus registration failed: {0}")]
+    MessageBus(String),
 }
