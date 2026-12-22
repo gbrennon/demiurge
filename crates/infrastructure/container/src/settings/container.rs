@@ -1,13 +1,19 @@
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, mpsc};
 
 use git_host::ForgejoGitHost;
 use llm::OpenAiCompatibleLlm;
+use message_bus::InMemoryMessageBus;
 use persistence::EncryptedCredentialStore;
 use ports_outbound::{PullRequestPort, RepositoryPort, ReviewModelPort};
-use services::{ExecuteReviewService, PlanReviewService, ReviewService};
+use services::{
+    ExecuteReviewService, GeneratePullRequestReviewHandler, PlanReviewService,
+    PlatformReviewService, PublishPullRequestReviewHandler, PullRequestFetchedHandler,
+    PullRequestReviewGeneratedHandler, PullRequestReviewPublishedHandler, ReviewPullRequestHandler,
+    ReviewService,
+};
 use vcs::{GitCommandExecutor, GitVcs};
 
 use super::Settings;
@@ -25,43 +31,47 @@ pub struct Container {
 
 impl Container {
     pub fn from_settings_path(path: impl AsRef<Path>) -> Result<Self, ContainerError> {
-        let settings = Settings::load(path)?;
-        let encryption_key = env::var(ENCRYPTION_KEY_ENV)
-            .ok()
-            .filter(|key| !key.is_empty())
-            .ok_or(ContainerError::MissingEncryptionKey)?;
+        Ok(Self {
+            settings: Settings::load(path)?,
+            credentials: Self::open_credentials()?,
+        })
+    }
+
+    fn open_credentials() -> Result<Arc<EncryptedCredentialStore>, ContainerError> {
+        let encryption_key = Self::encryption_key()?;
         let credentials_path = Self::credentials_path()?;
         credentials_path
             .parent()
             .map(fs::create_dir_all)
             .transpose()
             .map_err(ContainerError::CredentialDirectory)?;
-        let credentials = Arc::new(
-            EncryptedCredentialStore::open(&credentials_path, &encryption_key)
-                .map_err(ContainerError::Credential)?,
-        );
-
-        Ok(Self {
-            settings,
-            credentials,
-        })
+        EncryptedCredentialStore::open(&credentials_path, &encryption_key)
+            .map(Arc::new)
+            .map_err(ContainerError::Credential)
     }
 
-    pub fn provide_llm(&self) -> Box<dyn ReviewModelPort> {
+    fn encryption_key() -> Result<String, ContainerError> {
+        env::var(ENCRYPTION_KEY_ENV)
+            .ok()
+            .filter(|key| !key.is_empty())
+            .ok_or(ContainerError::MissingEncryptionKey)
+    }
+
+    fn provide_llm(&self) -> Box<dyn ReviewModelPort> {
         Box::new(OpenAiCompatibleLlm::new(
             self.settings.llm_endpoint().to_owned(),
             self.settings.llm_model().to_owned(),
         ))
     }
 
-    pub fn provide_git_host(&self) -> Box<dyn PullRequestPort> {
+    fn provide_git_host(&self) -> Box<dyn PullRequestPort> {
         Box::new(ForgejoGitHost::new(
             self.settings.git_host_endpoint().to_owned(),
             Box::new(GitHostCredentials::new(Arc::clone(&self.credentials))),
         ))
     }
 
-    pub fn provide_vcs(&self) -> Box<dyn RepositoryPort> {
+    fn provide_vcs(&self) -> Box<dyn RepositoryPort> {
         Box::new(GitVcs::new(GitCommandExecutor::new()))
     }
 
@@ -69,15 +79,63 @@ impl Container {
         ReviewService::new(self.provide_llm())
     }
 
-    pub fn provide_plan_review_service(&self) -> PlanReviewService {
+    pub fn provide_platform_review_service(&self) -> Result<PlatformReviewService, ContainerError> {
+        let bus = InMemoryMessageBus::new();
+        let (sender, results) = mpsc::channel();
+        Self::register_fetch_stage(&bus, self.provide_git_host())?;
+        Self::register_generation_stage(&bus, self.provide_llm())?;
+        Self::register_publish_stage(&bus, self.provide_git_host(), sender)?;
+        Ok(PlatformReviewService::new(Box::new(bus), results))
+    }
+
+    fn register_fetch_stage(
+        bus: &InMemoryMessageBus,
+        host: Box<dyn PullRequestPort>,
+    ) -> Result<(), ContainerError> {
+        bus.register_command_handler(ReviewPullRequestHandler::new(host, Box::new(bus.clone())))
+            .map_err(|error| ContainerError::MessageBus(format!("{error:?}")))?;
+        bus.register_event_handler(PullRequestFetchedHandler::new(Box::new(bus.clone())))
+            .map_err(|error| ContainerError::MessageBus(format!("{error:?}")))
+    }
+
+    fn register_generation_stage(
+        bus: &InMemoryMessageBus,
+        model: Box<dyn ReviewModelPort>,
+    ) -> Result<(), ContainerError> {
+        bus.register_command_handler(GeneratePullRequestReviewHandler::new(
+            model,
+            Box::new(bus.clone()),
+        ))
+        .map_err(|error| ContainerError::MessageBus(format!("{error:?}")))?;
+        bus.register_event_handler(PullRequestReviewGeneratedHandler::new(Box::new(
+            bus.clone(),
+        )))
+        .map_err(|error| ContainerError::MessageBus(format!("{error:?}")))
+    }
+
+    fn register_publish_stage(
+        bus: &InMemoryMessageBus,
+        host: Box<dyn PullRequestPort>,
+        results: mpsc::Sender<Result<String, String>>,
+    ) -> Result<(), ContainerError> {
+        bus.register_command_handler(PublishPullRequestReviewHandler::new(
+            host,
+            Box::new(bus.clone()),
+        ))
+        .map_err(|error| ContainerError::MessageBus(format!("{error:?}")))?;
+        bus.register_event_handler(PullRequestReviewPublishedHandler::new(results))
+            .map_err(|error| ContainerError::MessageBus(format!("{error:?}")))
+    }
+
+    fn provide_plan_review_service(&self) -> PlanReviewService {
         PlanReviewService::new(self.provide_llm())
     }
 
-    pub fn provide_execute_review_service(&self) -> ExecuteReviewService {
+    fn provide_execute_review_service(&self) -> ExecuteReviewService {
         ExecuteReviewService::new(self.provide_llm())
     }
 
-    pub fn provide_credential_store(&self) -> Arc<EncryptedCredentialStore> {
+    fn provide_credential_store(&self) -> Arc<EncryptedCredentialStore> {
         Arc::clone(&self.credentials)
     }
 
