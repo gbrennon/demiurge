@@ -10,8 +10,10 @@ path = "src/lib.rs"
 [dependencies]
 git-host = { path = "../git-host" }
 llm = { path = "../llm" }
+message-bus = { path = "../message-bus" }
 persistence = { path = "../persistence" }
 vcs = { path = "../vcs" }
+ports-inbound = { path = "../../application/ports-inbound" }
 ports-outbound = { path = "../../application/ports-outbound" }
 services = { path = "../../application/services" }
 serde = { version = "1", features = ["derive"] }
@@ -19,6 +21,9 @@ thiserror = "2"
 toml = "0.8"
 
 [dev-dependencies]
+aggregates = { path = "../../domain/aggregates" }
+ports-inbound = { path = "../../application/ports-inbound" }
+ports-outbound = { path = "../../application/ports-outbound" }
 tiny_http = "0.12"
 tempfile = "3"
 value-objects = { path = "../../domain/value-objects" }
