@@ -3,12 +3,12 @@
 > [!NOTE]
 > If you are viewing this repository elsewhere, it may be a read-only mirror. The original repository lives on Codeberg: [https://codeberg.org/gbrennon/demiurge](https://codeberg.org/gbrennon/demiurge).
 
-Demiurge is a Rust workspace for reviewing pull requests with an OpenAI-compatible large-language-model provider. The current program accepts repository, pull-request number, title, and diff directly, makes one synchronous LLM request, and returns the provider's plain-text response.
+Demiurge is a Rust workspace for reviewing pull requests with an OpenAI-compatible large-language-model provider. It supports one-shot reviews and a signed Forgejo webhook daemon that coordinates the existing platform-review workflow.
 
 ## Current modes
 
 - `review` runs one review from command-line arguments and prints the text response.
-- `daemon` reads tab-separated review requests from standard input and writes one response per line.
+- `daemon` accepts signed Forgejo `pull_request` webhooks over HTTP and deduplicates delivery IDs.
 - `tui` is a compatibility terminal mode initialized from environment variables and submits the same one-shot request.
 
 The Forgejo Git-host and local VCS adapters are implemented and constructible, but they are not connected to the current review path. The additional JSON DTO/port pairs are declared and tested contracts, not implemented review orchestration. Structured findings, persistence, and multi-agent orchestration remain open boundaries.
@@ -32,11 +32,11 @@ The `review` mode accepts these exact flags:
 --diff DIFF
 ```
 
-The daemon accepts the same four values as tab-separated input lines. The compatibility TUI reads `DEMIURGE_REPOSITORY`, `DEMIURGE_PULL_REQUEST`, `DEMIURGE_TITLE`, and `DEMIURGE_DIFF`.
+The daemon listens on `[daemon].bind` and `[daemon].path` from TOML settings. It requires `DEMIURGE_WEBHOOK_SECRET`, accepts configured Forgejo `pull_request` events, and supports `opened`, `reopened`, and `synchronize` actions. The compatibility TUI reads `DEMIURGE_REPOSITORY`, `DEMIURGE_PULL_REQUEST`, `DEMIURGE_TITLE`, and `DEMIURGE_DIFF`.
 
 ## Configuration
 
-Normal execution reads `.config/demiurge/config.toml` unless `--config PATH` selects another settings file. The file contains `[llm]` (`endpoint` and `model`) and `[git_host]` (`endpoint`) sections. Encrypted Git-host credentials require the external `DEMIURGE_ENCRYPTION_KEY` environment variable. Credential values and keys are never committed.
+Normal execution reads `.config/demiurge/config.toml` unless `--config PATH` selects another settings file. The [example configuration](config.example.toml) contains `[llm]` (`endpoint` and `model`), `[git_host]` (`endpoint`), `[daemon]` (`bind` and `path`), and one or more `[[repositories]]` (`name`) sections. Encrypted Git-host credentials require `DEMIURGE_ENCRYPTION_KEY`; webhook verification requires `DEMIURGE_WEBHOOK_SECRET`. Credential values, signing secrets, and keys are never committed.
 
 `review --help` is handled before settings loading, so help does not require a configuration file, encryption key, or running LLM server.
 
