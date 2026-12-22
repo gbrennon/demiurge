@@ -1,3 +1,4 @@
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoreCredentialRequest {
     provider: String,
     repository: Option<String>,
@@ -26,13 +27,14 @@ impl StoreCredentialRequest {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoreCredentialResponse {
     verified: bool,
 }
 
 impl StoreCredentialResponse {
-    pub fn verified() -> Self {
-        Self { verified: true }
+    pub fn new(verified: bool) -> Self {
+        Self { verified }
     }
 
     pub fn is_verified(&self) -> bool {
@@ -65,7 +67,8 @@ mod tests {
     }
 
     #[test]
-    fn response_reports_successful_verification() {
-        assert!(StoreCredentialResponse::verified().is_verified());
+    fn response_reports_verification_state() {
+        assert!(StoreCredentialResponse::new(true).is_verified());
+        assert!(!StoreCredentialResponse::new(false).is_verified());
     }
 }
