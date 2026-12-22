@@ -6,8 +6,12 @@ pub enum ContainerError {
     Io(#[source] std::io::Error),
     #[error("settings TOML parsing failed")]
     Toml(#[source] toml::de::Error),
+    #[error("invalid settings: {0}")]
+    InvalidSettings(String),
     #[error("DEMIURGE_ENCRYPTION_KEY is missing or empty")]
     MissingEncryptionKey,
+    #[error("DEMIURGE_WEBHOOK_SECRET is missing or empty")]
+    MissingWebhookSecret,
     #[error("credential database directory setup failed")]
     CredentialDirectory(#[source] std::io::Error),
     #[error("credential storage failed")]

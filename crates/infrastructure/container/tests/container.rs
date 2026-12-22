@@ -17,6 +17,7 @@ mod tests {
         xdg_config_home: Option<OsString>,
         home: Option<OsString>,
         encryption_key: Option<OsString>,
+        webhook_secret: Option<OsString>,
     }
 
     impl EnvironmentGuard {
@@ -25,6 +26,7 @@ mod tests {
                 xdg_config_home: env::var_os("XDG_CONFIG_HOME"),
                 home: env::var_os("HOME"),
                 encryption_key: env::var_os("DEMIURGE_ENCRYPTION_KEY"),
+                webhook_secret: env::var_os("DEMIURGE_WEBHOOK_SECRET"),
             };
 
             unsafe {
@@ -43,11 +45,24 @@ mod tests {
         }
     }
 
+    impl EnvironmentGuard {
+        fn with_webhook_secret(self, secret: Option<&str>) -> Self {
+            unsafe {
+                secret.map_or_else(
+                    || env::remove_var("DEMIURGE_WEBHOOK_SECRET"),
+                    |value| env::set_var("DEMIURGE_WEBHOOK_SECRET", value),
+                );
+            }
+            self
+        }
+    }
+
     impl Drop for EnvironmentGuard {
         fn drop(&mut self) {
             restore_environment("XDG_CONFIG_HOME", self.xdg_config_home.take());
             restore_environment("HOME", self.home.take());
             restore_environment("DEMIURGE_ENCRYPTION_KEY", self.encryption_key.take());
+            restore_environment("DEMIURGE_WEBHOOK_SECRET", self.webhook_secret.take());
         }
     }
 
@@ -165,5 +180,90 @@ endpoint = "https://git.example.test"
         assert!(matches!(error, ContainerError::MissingEncryptionKey));
         assert!(!credentials_path(xdg_directory.path()).exists());
         assert!(!credentials_path(&home_directory.path().join(".config")).exists());
+    }
+
+    #[test]
+    fn defers_webhook_secret_requirement_until_runtime_settings() {
+        let _lock = environment_lock().lock().expect("environment lock");
+        let settings_directory = TempDir::new().expect("settings directory");
+        let xdg_directory = TempDir::new().expect("XDG config directory");
+        let home_directory = TempDir::new().expect("home directory");
+        let _environment = EnvironmentGuard::set(
+            Some(xdg_directory.path()),
+            home_directory.path(),
+            Some("test-key"),
+        )
+        .with_webhook_secret(None);
+
+        let container = Container::from_settings_path(write_settings(&settings_directory))
+            .expect("container should not require webhook secret");
+
+        assert!(matches!(
+            container.webhook_runtime_settings(),
+            Err(ContainerError::MissingWebhookSecret)
+        ));
+    }
+
+    #[test]
+    fn returns_valid_webhook_runtime_settings() {
+        let _lock = environment_lock().lock().expect("environment lock");
+        let settings_directory = TempDir::new().expect("settings directory");
+        let xdg_directory = TempDir::new().expect("XDG config directory");
+        let home_directory = TempDir::new().expect("home directory");
+        let _environment = EnvironmentGuard::set(
+            Some(xdg_directory.path()),
+            home_directory.path(),
+            Some("test-key"),
+        )
+        .with_webhook_secret(Some("webhook-secret"));
+
+        let settings = r#"
+[llm]
+endpoint = "http://llm.example.test"
+model = "test-model"
+
+[git_host]
+endpoint = "https://git.example.test"
+
+[daemon]
+bind = "127.0.0.1:9090"
+path = "/hooks/forgejo"
+"#;
+        fs::write(settings_path(&settings_directory), settings).expect("settings write");
+
+        let container =
+            Container::from_settings_path(settings_path(&settings_directory)).expect("container");
+        assert_eq!(
+            container
+                .webhook_runtime_settings()
+                .expect("runtime settings"),
+            (
+                "127.0.0.1:9090".to_owned(),
+                "/hooks/forgejo".to_owned(),
+                "webhook-secret".to_owned(),
+            )
+        );
+    }
+
+    #[test]
+    fn rejects_empty_webhook_secret() {
+        let _lock = environment_lock().lock().expect("environment lock");
+        let settings_directory = TempDir::new().expect("settings directory");
+        let xdg_directory = TempDir::new().expect("XDG config directory");
+        let home_directory = TempDir::new().expect("home directory");
+        let _environment = EnvironmentGuard::set(
+            Some(xdg_directory.path()),
+            home_directory.path(),
+            Some("test-key"),
+        )
+        .with_webhook_secret(Some(""));
+
+        let container = Container::from_settings_path(write_settings(&settings_directory))
+            .expect("container should not require webhook secret");
+
+        assert!(matches!(
+            container.webhook_runtime_settings(),
+            Err(ContainerError::MissingWebhookSecret)
+        ));
     }
 }
