@@ -7,6 +7,7 @@ mod tests {
 
     use container::{Container, ContainerError, CredentialError};
     use persistence::SqliteWebhookStateStore;
+    use ports_inbound::execute_store_credential;
     use ports_outbound::WebhookStatePort;
     use tempfile::TempDir;
     use value_objects::{RepositoryPath, WebhookRepositoryStatus};
@@ -129,12 +130,38 @@ endpoint = "https://git.example.test"
             .expect("container construction");
 
         let _review_service = container.provide_review_service();
+        let _credential_port = container.provide_store_credential_port();
         let _platform_service = container
             .provide_platform_review_service()
             .expect("platform service");
         let _webhook_service = container
             .provide_webhook_review_service()
             .expect("webhook service");
+    }
+
+    #[test]
+    fn credential_provider_delegates_store_request() {
+        let _lock = environment_lock().lock().expect("environment lock");
+        let settings_directory = TempDir::new().expect("settings directory");
+        let xdg_directory = TempDir::new().expect("XDG config directory");
+        let home_directory = TempDir::new().expect("home directory");
+        let _environment = EnvironmentGuard::set(
+            Some(xdg_directory.path()),
+            home_directory.path(),
+            Some("test-key"),
+        );
+
+        let container = Container::from_settings_path(write_settings(&settings_directory))
+            .expect("container construction");
+        let response = execute_store_credential(
+            container.provide_store_credential_port().as_ref(),
+            "forgejo".to_owned(),
+            None,
+            "secret".to_owned(),
+        )
+        .expect("credential store request");
+
+        assert!(response.is_verified());
     }
 
     #[test]
