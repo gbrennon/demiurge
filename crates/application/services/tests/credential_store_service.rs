@@ -5,9 +5,11 @@ use ports_outbound::{CredentialStoreError, CredentialStorePort};
 use services::CredentialStoreService;
 use value_objects::{NonEmptyText, RepositoryOperationResult, RepositoryPath};
 
+type StoredCredential = (String, Option<String>, String);
+
 struct FakeStore {
     result: Result<RepositoryOperationResult, CredentialStoreError>,
-    calls: Arc<Mutex<Vec<(String, Option<String>, String)>>>,
+    calls: Arc<Mutex<Vec<StoredCredential>>>,
 }
 
 impl CredentialStorePort for FakeStore {
