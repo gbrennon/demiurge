@@ -10,13 +10,11 @@ use git_host::ForgejoGitHost;
 use llm::OpenAiCompatibleLlm;
 use message_bus::InMemoryMessageBus;
 use persistence::{EncryptedCredentialStore, SqliteWebhookStateStore};
-use ports_inbound::{
-    ReviewApplicationError, StoreCredentialPort, StoreCredentialRequest, StoreCredentialResponse,
-};
+use ports_inbound::StoreCredentialPort;
 use ports_outbound::{PullRequestPort, ReviewModelPort, WebhookStatePort};
 use services::{
-    GeneratePullRequestReviewHandler, PlatformReviewService, PublishPullRequestReviewHandler,
-    PullRequestFetchedHandler, PullRequestReviewGeneratedHandler,
+    CredentialStoreService, GeneratePullRequestReviewHandler, PlatformReviewService,
+    PublishPullRequestReviewHandler, PullRequestFetchedHandler, PullRequestReviewGeneratedHandler,
     PullRequestReviewPublishedHandler, ReviewPullRequestHandler, ReviewService,
     WebhookReviewService,
 };
@@ -73,26 +71,6 @@ pub struct Container {
     settings: Settings,
     credentials: Arc<EncryptedCredentialStore>,
     webhook_state: Arc<SqliteWebhookStateStore>,
-}
-
-struct CredentialStoreProvider {
-    credentials: Arc<EncryptedCredentialStore>,
-}
-
-impl StoreCredentialPort for CredentialStoreProvider {
-    fn execute(
-        &self,
-        request: StoreCredentialRequest,
-    ) -> Result<StoreCredentialResponse, ReviewApplicationError> {
-        self.credentials
-            .store(
-                request.provider(),
-                request.repository(),
-                request.credential(),
-            )
-            .map(|()| StoreCredentialResponse::new(true))
-            .map_err(|error| ReviewApplicationError::Workflow(error.to_string()))
-    }
 }
 
 impl Container {
@@ -164,9 +142,8 @@ impl Container {
         ReviewService::new(self.provide_llm())
     }
     pub fn provide_store_credential_port(&self) -> Box<dyn StoreCredentialPort> {
-        Box::new(CredentialStoreProvider {
-            credentials: Arc::clone(&self.credentials),
-        })
+        let store: Arc<dyn ports_outbound::CredentialStorePort> = self.credentials.clone();
+        Box::new(CredentialStoreService::new(store))
     }
 
     pub fn provide_platform_review_service(&self) -> Result<PlatformReviewService, ContainerError> {
