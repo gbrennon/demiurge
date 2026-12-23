@@ -9,6 +9,7 @@ mod tests {
     use persistence::credentials_schema::git_host_credentials::dsl as credentials;
     use persistence::{EncryptedCredentialStore, MIGRATIONS, SqliteCipher};
     use ports_outbound::CredentialStorePort;
+    use value_objects::{NonEmptyText, RepositoryPath};
 
     const KEY: &str = "store encryption key";
     const WRONG_KEY: &str = "wrong encryption key";
@@ -113,19 +114,26 @@ mod tests {
         let store = store_with_schema(&directory, KEY);
 
         assert!(
-            <EncryptedCredentialStore as CredentialStorePort>::store(&store, PROVIDER, None, TOKEN)
-                .expect("global credential stores")
-                .is_verified()
+            <EncryptedCredentialStore as CredentialStorePort>::store_credential(
+                &store,
+                &NonEmptyText::new(PROVIDER.to_owned()).expect("provider"),
+                None,
+                &NonEmptyText::new(TOKEN.to_owned()).expect("secret"),
+            )
+            .expect("global credential stores")
+            .exit_code()
+                == Some(0)
         );
         assert!(
-            <EncryptedCredentialStore as CredentialStorePort>::store(
+            <EncryptedCredentialStore as CredentialStorePort>::store_credential(
                 &store,
-                PROVIDER,
-                Some(REPOSITORY),
-                "repository-token",
+                &NonEmptyText::new(PROVIDER.to_owned()).expect("provider"),
+                Some(&RepositoryPath::new(REPOSITORY.to_owned()).expect("scope")),
+                &NonEmptyText::new("repository-token".to_owned()).expect("secret"),
             )
             .expect("repository credential stores")
-            .is_verified()
+            .exit_code()
+                == Some(0)
         );
 
         assert_eq!(
