@@ -8,6 +8,8 @@ use diesel_migrations::{EmbeddedMigrations, MigrationHarness, embed_migrations};
 use crate::credentials_schema::git_host_credentials::dsl as credentials;
 use crate::errors::CredentialError;
 use crate::sqlite_cipher::SqliteCipher;
+use ports_outbound::{CredentialStoreError, CredentialStorePort};
+use value_objects::CredentialStoreResult;
 
 pub const MIGRATIONS: EmbeddedMigrations = embed_migrations!("./migrations");
 
@@ -139,5 +141,18 @@ impl EncryptedCredentialStore {
             .select(credentials::ciphertext)
             .first(connection)
             .optional()
+    }
+}
+
+impl CredentialStorePort for EncryptedCredentialStore {
+    fn store(
+        &self,
+        provider: &str,
+        repository: Option<&str>,
+        credential: &str,
+    ) -> Result<CredentialStoreResult, CredentialStoreError> {
+        EncryptedCredentialStore::store(self, provider, repository, credential)
+            .map(|()| CredentialStoreResult::new(true))
+            .map_err(|error| CredentialStoreError::new(error.to_string()))
     }
 }
