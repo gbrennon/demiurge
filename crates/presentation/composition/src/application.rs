@@ -9,7 +9,7 @@ use crossterm::{
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
 use daemon::Daemon;
-use ports_inbound::{PlatformReviewPort, ReviewPort, WebhookReviewPort};
+use ports_inbound::{PlatformReviewPort, ReviewPort, StoreCredentialPort, WebhookReviewPort};
 use ratatui::{Terminal, backend::CrosstermBackend};
 use tui::{TuiModel, TuiRenderer};
 
@@ -32,7 +32,9 @@ impl std::fmt::Display for CompositionError {
         match self {
             Self::MissingConfigPath => formatter.write_str("--config requires a path"),
             Self::DuplicateConfig => formatter.write_str("--config may only be provided once"),
-            Self::InvalidMode => formatter.write_str("expected one of: review, daemon, tui"),
+            Self::InvalidMode => formatter.write_str(
+                "expected one of: review, platform-review, store-credential, daemon, tui",
+            ),
             Self::Container(error) => error.fmt(formatter),
             Self::Cli(error) => error.fmt(formatter),
             Self::Io(error) => error.fmt(formatter),
@@ -103,7 +105,10 @@ impl Application {
         }
 
         let mode = selected_mode(&self.args)?;
-        if !matches!(mode, "review" | "platform-review" | "daemon" | "tui") {
+        if !matches!(
+            mode,
+            "review" | "platform-review" | "store-credential" | "daemon" | "tui"
+        ) {
             return Err(CompositionError::InvalidMode);
         }
 
@@ -120,6 +125,10 @@ impl Application {
             "platform-review" => {
                 let platform_service = container.provide_platform_review_service()?;
                 self.run_platform_review(&platform_service)
+            }
+            "store-credential" => {
+                let credential_port = container.provide_store_credential_port();
+                self.run_store_credential(credential_port.as_ref())
             }
             "daemon" => {
                 let (bind, path, secret) = container.webhook_runtime_settings()?;
@@ -153,6 +162,12 @@ impl Application {
 
     fn run_platform_review(&self, port: &dyn PlatformReviewPort) -> Result<(), CompositionError> {
         let output = Cli::run_platform_review(self.args.clone(), port)?;
+        print!("{output}");
+        Ok(())
+    }
+
+    fn run_store_credential(&self, port: &dyn StoreCredentialPort) -> Result<(), CompositionError> {
+        let output = Cli::run_store_credential(self.args.clone(), port)?;
         print!("{output}");
         Ok(())
     }
