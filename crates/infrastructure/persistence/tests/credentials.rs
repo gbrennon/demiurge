@@ -8,6 +8,7 @@ mod tests {
 
     use persistence::credentials_schema::git_host_credentials::dsl as credentials;
     use persistence::{EncryptedCredentialStore, MIGRATIONS, SqliteCipher};
+    use ports_outbound::CredentialStorePort;
 
     const KEY: &str = "store encryption key";
     const WRONG_KEY: &str = "wrong encryption key";
@@ -106,6 +107,57 @@ mod tests {
             .execute(&mut connection)
             .expect("credential inserts");
     }
+    #[test]
+    fn credential_store_port_stores_global_and_repository_credentials() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = store_with_schema(&directory, KEY);
+
+        assert!(
+            <EncryptedCredentialStore as CredentialStorePort>::store(&store, PROVIDER, None, TOKEN)
+                .expect("global credential stores")
+                .is_verified()
+        );
+        assert!(
+            <EncryptedCredentialStore as CredentialStorePort>::store(
+                &store,
+                PROVIDER,
+                Some(REPOSITORY),
+                "repository-token",
+            )
+            .expect("repository credential stores")
+            .is_verified()
+        );
+
+        assert_eq!(
+            store.get(PROVIDER, None).expect("global credential reads"),
+            Some(TOKEN.to_owned())
+        );
+        assert_eq!(
+            store
+                .get(PROVIDER, Some(REPOSITORY))
+                .expect("repository credential reads"),
+            Some("repository-token".to_owned())
+        );
+    }
+
+    #[test]
+    fn credential_store_port_replaces_existing_scope_and_normalizes_empty_scope() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = store_with_schema(&directory, KEY);
+
+        store
+            .store(PROVIDER, Some(""), "first")
+            .expect("empty scope stores");
+        store
+            .store(PROVIDER, None, "replacement")
+            .expect("global replacement stores");
+
+        assert_eq!(
+            store.get(PROVIDER, None).expect("global credential reads"),
+            Some("replacement".to_owned())
+        );
+    }
+
     #[test]
     fn stores_encrypted_credential_and_round_trips() {
         let directory = TempDir::new().expect("temporary directory");
