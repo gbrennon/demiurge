@@ -9,7 +9,7 @@ use crate::credentials_schema::git_host_credentials::dsl as credentials;
 use crate::errors::CredentialError;
 use crate::sqlite_cipher::SqliteCipher;
 use ports_outbound::{CredentialStoreError, CredentialStorePort};
-use value_objects::{NonEmptyText, RepositoryOperationResult, RepositoryPath};
+use value_objects::{CredentialStoreResult, NonEmptyText, RepositoryPath};
 
 pub const MIGRATIONS: EmbeddedMigrations = embed_migrations!("./migrations");
 
@@ -150,14 +150,32 @@ impl CredentialStorePort for EncryptedCredentialStore {
         provider: &NonEmptyText,
         repository: Option<&RepositoryPath>,
         credential: &NonEmptyText,
-    ) -> Result<RepositoryOperationResult, CredentialStoreError> {
+    ) -> Result<CredentialStoreResult, CredentialStoreError> {
         EncryptedCredentialStore::store(
             self,
             provider.as_str(),
             repository.map(RepositoryPath::as_str),
             credential.as_str(),
         )
-        .map(|()| RepositoryOperationResult::new(Some(0), String::new(), String::new()))
+        .map(|()| CredentialStoreResult::new(true))
         .map_err(|error| CredentialStoreError::new(error.to_string()))
+    }
+
+    fn get_credential(
+        &self,
+        provider: &NonEmptyText,
+        repository: Option<&RepositoryPath>,
+    ) -> Result<Option<NonEmptyText>, CredentialStoreError> {
+        EncryptedCredentialStore::get(
+            self,
+            provider.as_str(),
+            repository.map(RepositoryPath::as_str),
+        )
+        .map_err(|error| CredentialStoreError::new(error.to_string()))?
+        .map(|credential| {
+            NonEmptyText::new(credential)
+                .map_err(|error| CredentialStoreError::new(format!("{error:?}")))
+        })
+        .transpose()
     }
 }
