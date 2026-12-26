@@ -145,15 +145,19 @@ mod tests {
         let directory = TempDir::new().expect("temporary directory");
         let store = store_with_schema(&directory, KEY);
 
-        store
-            .store(PROVIDER, Some(""), "first")
+        CredentialStorePort::store(&store, PROVIDER, Some(""), "first")
             .expect("empty scope stores");
-        store
-            .store(PROVIDER, None, "replacement")
+        CredentialStorePort::store(&store, PROVIDER, None, "replacement")
             .expect("global replacement stores");
 
         assert_eq!(
             store.get(PROVIDER, None).expect("global credential reads"),
+            Some("replacement".to_owned())
+        );
+        assert_eq!(
+            store
+                .get(PROVIDER, Some(""))
+                .expect("empty scope credential reads"),
             Some("replacement".to_owned())
         );
     }
