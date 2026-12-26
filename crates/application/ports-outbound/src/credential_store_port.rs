@@ -1,4 +1,4 @@
-use value_objects::CredentialStoreResult;
+use value_objects::{NonEmptyText, RepositoryOperationResult, RepositoryPath};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CredentialStoreError {
@@ -18,10 +18,10 @@ impl CredentialStoreError {
 }
 
 pub trait CredentialStorePort {
-    fn store(
+    fn store_credential(
         &self,
-        provider: &str,
-        repository: Option<&str>,
-        credential: &str,
-    ) -> Result<CredentialStoreResult, CredentialStoreError>;
+        provider: &NonEmptyText,
+        repository: Option<&RepositoryPath>,
+        credential: &NonEmptyText,
+    ) -> Result<RepositoryOperationResult, CredentialStoreError>;
 }
