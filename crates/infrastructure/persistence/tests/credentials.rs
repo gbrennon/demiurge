@@ -9,6 +9,7 @@ mod tests {
     use persistence::credentials_schema::git_host_credentials::dsl as credentials;
     use persistence::{EncryptedCredentialStore, MIGRATIONS, SqliteCipher};
     use ports_outbound::CredentialStorePort;
+    use value_objects::{NonEmptyText, RepositoryPath};
 
     const KEY: &str = "store encryption key";
     const WRONG_KEY: &str = "wrong encryption key";
@@ -112,21 +113,32 @@ mod tests {
     fn credential_store_port_stores_global_and_repository_credentials() {
         let directory = TempDir::new().expect("temporary directory");
         let store = store_with_schema(&directory, KEY);
+        let provider = NonEmptyText::new(PROVIDER).expect("provider");
+        let global_token = NonEmptyText::new(TOKEN).expect("global token");
+        let repository = RepositoryPath::new(REPOSITORY).expect("repository");
+        let repository_token = NonEmptyText::new("repository-token").expect("repository token");
 
-        assert!(
-            <EncryptedCredentialStore as CredentialStorePort>::store(&store, PROVIDER, None, TOKEN)
-                .expect("global credential stores")
-                .is_verified()
-        );
-        assert!(
-            <EncryptedCredentialStore as CredentialStorePort>::store(
+        assert_eq!(
+            <EncryptedCredentialStore as CredentialStorePort>::store_credential(
                 &store,
-                PROVIDER,
-                Some(REPOSITORY),
-                "repository-token",
+                &provider,
+                None,
+                &global_token,
+            )
+            .expect("global credential stores")
+            .exit_code(),
+            Some(0)
+        );
+        assert_eq!(
+            <EncryptedCredentialStore as CredentialStorePort>::store_credential(
+                &store,
+                &provider,
+                Some(&repository),
+                &repository_token,
             )
             .expect("repository credential stores")
-            .is_verified()
+            .exit_code(),
+            Some(0)
         );
 
         assert_eq!(
@@ -142,23 +154,28 @@ mod tests {
     }
 
     #[test]
-    fn credential_store_port_replaces_existing_scope_and_normalizes_empty_scope() {
+    fn credential_store_port_replaces_existing_repository_scope() {
         let directory = TempDir::new().expect("temporary directory");
         let store = store_with_schema(&directory, KEY);
+        let provider = NonEmptyText::new(PROVIDER).expect("provider");
+        let repository = RepositoryPath::new(REPOSITORY).expect("repository");
+        let first_token = NonEmptyText::new("first").expect("first token");
+        let replacement_token = NonEmptyText::new("replacement").expect("replacement token");
 
-        CredentialStorePort::store(&store, PROVIDER, Some(""), "first")
-            .expect("empty scope stores");
-        CredentialStorePort::store(&store, PROVIDER, None, "replacement")
-            .expect("global replacement stores");
+        CredentialStorePort::store_credential(&store, &provider, Some(&repository), &first_token)
+            .expect("repository credential stores");
+        CredentialStorePort::store_credential(
+            &store,
+            &provider,
+            Some(&repository),
+            &replacement_token,
+        )
+        .expect("repository replacement stores");
 
-        assert_eq!(
-            store.get(PROVIDER, None).expect("global credential reads"),
-            Some("replacement".to_owned())
-        );
         assert_eq!(
             store
-                .get(PROVIDER, Some(""))
-                .expect("empty scope credential reads"),
+                .get(PROVIDER, Some(REPOSITORY))
+                .expect("repository credential reads"),
             Some("replacement".to_owned())
         );
     }
