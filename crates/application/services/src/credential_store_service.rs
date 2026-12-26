@@ -38,7 +38,7 @@ impl StoreCredentialPort for CredentialStoreService {
 
         self.store
             .store_credential(&provider, repository.as_ref(), &credential)
-            .map(|result| StoreCredentialResponse::new(result.exit_code() == Some(0)))
+            .map(|result| StoreCredentialResponse::new(result.is_verified()))
             .map_err(|error| ReviewApplicationError::Workflow(error.message().to_owned()))
     }
 }

@@ -9,7 +9,9 @@ use crate::git_host_credentials::GitHostCredentials;
 use git_host::ForgejoGitHost;
 use llm::OpenAiCompatibleLlm;
 use message_bus::InMemoryMessageBus;
-use persistence::{EncryptedCredentialStore, SqliteWebhookStateStore};
+use persistence::{
+    CredentialStorePortAdapter, EncryptedCredentialStore, SqliteWebhookStateStore,
+};
 use ports_inbound::StoreCredentialPort;
 use ports_outbound::{PullRequestPort, ReviewModelPort, WebhookStatePort};
 use services::{
@@ -142,7 +144,8 @@ impl Container {
         ReviewService::new(self.provide_llm())
     }
     pub fn provide_store_credential_port(&self) -> Box<dyn StoreCredentialPort> {
-        let store: Arc<dyn ports_outbound::CredentialStorePort> = self.credentials.clone();
+        let store: Arc<dyn ports_outbound::CredentialStorePort> =
+            Arc::new(CredentialStorePortAdapter::new(Arc::clone(&self.credentials)));
         Box::new(CredentialStoreService::new(store))
     }
 
