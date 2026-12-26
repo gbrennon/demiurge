@@ -325,6 +325,7 @@ mod tests {
             )
         ));
     }
+
     #[test]
     fn normalizes_duplicate_null_global_credentials_before_index_creation() {
         let directory = TempDir::new().expect("temporary directory");
