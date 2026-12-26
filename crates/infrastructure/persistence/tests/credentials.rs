@@ -107,6 +107,7 @@ mod tests {
             .execute(&mut connection)
             .expect("credential inserts");
     }
+
     #[test]
     fn credential_store_port_stores_global_and_repository_credentials() {
         let directory = TempDir::new().expect("temporary directory");
