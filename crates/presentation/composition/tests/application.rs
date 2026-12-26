@@ -1,14 +1,56 @@
 mod tests {
+    use std::env;
+    use std::ffi::OsString;
     #[cfg(unix)]
     use std::fs;
-    use std::path::PathBuf;
-
-    #[cfg(unix)]
-    use std::ffi::OsString;
+    use std::path::{Path, PathBuf};
+    use std::sync::{LazyLock, Mutex};
 
     use composition::{Application, CompositionError, ConfigArgs};
     #[cfg(unix)]
     use std::os::unix::ffi::OsStringExt;
+    use tempfile::TempDir;
+
+    fn environment_lock() -> &'static Mutex<()> {
+        static LOCK: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
+        &LOCK
+    }
+
+    struct EnvironmentGuard {
+        xdg_config_home: Option<OsString>,
+        encryption_key: Option<OsString>,
+    }
+
+    impl EnvironmentGuard {
+        fn set(xdg_config_home: &Path, encryption_key: &str) -> Self {
+            let guard = Self {
+                xdg_config_home: env::var_os("XDG_CONFIG_HOME"),
+                encryption_key: env::var_os("DEMIURGE_ENCRYPTION_KEY"),
+            };
+
+            unsafe {
+                env::set_var("XDG_CONFIG_HOME", xdg_config_home);
+                env::set_var("DEMIURGE_ENCRYPTION_KEY", encryption_key);
+            }
+
+            guard
+        }
+    }
+
+    impl Drop for EnvironmentGuard {
+        fn drop(&mut self) {
+            unsafe {
+                match self.xdg_config_home.take() {
+                    Some(value) => env::set_var("XDG_CONFIG_HOME", value),
+                    None => env::remove_var("XDG_CONFIG_HOME"),
+                }
+                match self.encryption_key.take() {
+                    Some(value) => env::set_var("DEMIURGE_ENCRYPTION_KEY", value),
+                    None => env::remove_var("DEMIURGE_ENCRYPTION_KEY"),
+                }
+            }
+        }
+    }
 
     #[cfg(unix)]
     #[test]
@@ -204,6 +246,50 @@ mod tests {
             application.run(),
             Err(CompositionError::Container(_))
         ));
+    }
+
+    #[test]
+    fn store_credential_dispatches_through_container_service() {
+        let _lock = environment_lock().lock().expect("environment lock");
+        let settings_directory = TempDir::new().expect("settings directory");
+        let xdg_directory = TempDir::new().expect("XDG config directory");
+        let settings_path = settings_directory.path().join("settings.toml");
+        std::fs::write(
+            &settings_path,
+            r#"
+[llm]
+endpoint = "http://llm.example.test"
+model = "test-model"
+
+[git_host]
+endpoint = "https://git.example.test"
+"#,
+        )
+        .expect("settings write");
+        let _environment = EnvironmentGuard::set(xdg_directory.path(), "composition-test-key");
+
+        let application = Application::from_arguments([
+            OsString::from("demiurge"),
+            OsString::from("--config"),
+            settings_path.as_os_str().to_owned(),
+            OsString::from("store-credential"),
+            OsString::from("--provider"),
+            OsString::from("forgejo"),
+            OsString::from("--repository"),
+            OsString::from("acme/demo"),
+            OsString::from("--credential"),
+            OsString::from("secret"),
+        ])
+        .expect("store-credential arguments should parse");
+
+        application.run().expect("store-credential should succeed");
+        assert!(
+            xdg_directory
+                .path()
+                .join("demiurge")
+                .join("credentials.sqlite3")
+                .exists()
+        );
     }
 
     #[test]
