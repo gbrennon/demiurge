@@ -1,5 +1,5 @@
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use diesel::prelude::*;
 use diesel::sqlite::SqliteConnection;
@@ -144,21 +144,31 @@ impl EncryptedCredentialStore {
     }
 }
 
-impl CredentialStorePort for EncryptedCredentialStore {
+pub struct CredentialStorePortAdapter {
+    store: Arc<EncryptedCredentialStore>,
+}
+
+impl CredentialStorePortAdapter {
+    pub fn new(store: Arc<EncryptedCredentialStore>) -> Self {
+        Self { store }
+    }
+}
+
+impl CredentialStorePort for CredentialStorePortAdapter {
     fn store_credential(
         &self,
         provider: &NonEmptyText,
         repository: Option<&RepositoryPath>,
         credential: &NonEmptyText,
     ) -> Result<CredentialStoreResult, CredentialStoreError> {
-        EncryptedCredentialStore::store(
-            self,
-            provider.as_str(),
-            repository.map(RepositoryPath::as_str),
-            credential.as_str(),
-        )
-        .map(|()| CredentialStoreResult::new(true))
-        .map_err(|error| CredentialStoreError::new(error.to_string()))
+        self.store
+            .store(
+                provider.as_str(),
+                repository.map(RepositoryPath::as_str),
+                credential.as_str(),
+            )
+            .map(|()| CredentialStoreResult::new(true))
+            .map_err(|error| CredentialStoreError::new(error.to_string()))
     }
 
     fn get_credential(
@@ -166,16 +176,16 @@ impl CredentialStorePort for EncryptedCredentialStore {
         provider: &NonEmptyText,
         repository: Option<&RepositoryPath>,
     ) -> Result<Option<NonEmptyText>, CredentialStoreError> {
-        EncryptedCredentialStore::get(
-            self,
-            provider.as_str(),
-            repository.map(RepositoryPath::as_str),
-        )
-        .map_err(|error| CredentialStoreError::new(error.to_string()))?
-        .map(|credential| {
-            NonEmptyText::new(credential)
-                .map_err(|error| CredentialStoreError::new(format!("{error:?}")))
-        })
-        .transpose()
+        self.store
+            .get(
+                provider.as_str(),
+                repository.map(RepositoryPath::as_str),
+            )
+            .map_err(|error| CredentialStoreError::new(error.to_string()))?
+            .map(|credential| {
+                NonEmptyText::new(credential)
+                    .map_err(|error| CredentialStoreError::new(format!("{error:?}")))
+            })
+            .transpose()
     }
 }
