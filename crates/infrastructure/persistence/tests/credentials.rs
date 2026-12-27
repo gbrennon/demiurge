@@ -332,6 +332,7 @@ mod tests {
         assert!(!String::from_utf8_lossy(&ciphertext).contains(TOKEN));
     }
 
+    /// Exercises the concrete raw-string API; the port-facing replacement test is separate.
     #[test]
     fn normalizes_empty_repository_scope_when_storing() {
         let directory = TempDir::new().expect("temporary directory");
