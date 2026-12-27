@@ -181,6 +181,28 @@ mod tests {
     }
 
     #[test]
+    fn credential_store_port_replaces_existing_global_scope() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = Arc::new(store_with_schema(&directory, KEY));
+        let port = CredentialStorePortAdapter::new(store);
+        let provider = NonEmptyText::new(PROVIDER).expect("provider");
+        let first = NonEmptyText::new("first-global").expect("first credential");
+        let replacement = NonEmptyText::new("replacement-global").expect("replacement credential");
+
+        CredentialStorePort::store_credential(&port, &provider, None, &first)
+            .expect("first global credential stores");
+        CredentialStorePort::store_credential(&port, &provider, None, &replacement)
+            .expect("replacement global credential stores");
+
+        assert_eq!(
+            CredentialStorePort::get_credential(&port, &provider, None)
+                .expect("global credential reads through port")
+                .map(|value| value.as_str().to_owned()),
+            Some("replacement-global".to_owned())
+        );
+    }
+
+    #[test]
     fn credential_store_port_classifies_decryption_failures_as_invalid() {
         let directory = TempDir::new().expect("temporary directory");
         let _store = store_with_schema(&directory, KEY);
