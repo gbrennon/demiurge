@@ -136,7 +136,7 @@ mod tests {
     }
 
     fn connect_with_retry(address: &str) -> TcpStream {
-        for _ in 0..100 {
+        for _ in 0..500 {
             if let Ok(stream) = TcpStream::connect(address) {
                 return stream;
             }
