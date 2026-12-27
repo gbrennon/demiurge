@@ -66,7 +66,9 @@ fn delegates_and_preserves_verification_result() {
 #[test]
 fn maps_outbound_failure_to_workflow_error() {
     let service = CredentialStoreService::new(Arc::new(FakeStore {
-        result: Err(CredentialStoreError::new("database unavailable")),
+        result: Err(CredentialStoreError::Unavailable(
+            "database unavailable".to_owned(),
+        )),
         calls: Arc::new(Mutex::new(Vec::new())),
     }));
 
