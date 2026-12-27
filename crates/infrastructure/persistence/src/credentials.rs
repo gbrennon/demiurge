@@ -182,6 +182,7 @@ fn map_credential_error(error: CredentialError) -> CredentialStoreError {
         {
             CredentialStoreError::Conflict(message)
         }
+        // Non-constraint database failures indicate unavailable infrastructure.
         CredentialError::Connection(_)
         | CredentialError::Database(_)
         | CredentialError::Migration(_)
