@@ -1,6 +1,3 @@
-use std::error::Error;
-use std::fmt;
-
 use value_objects::{CredentialStoreResult, NonEmptyText, RepositoryPath};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,14 +19,6 @@ impl CredentialStoreError {
         }
     }
 }
-impl fmt::Display for CredentialStoreError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.message())
-    }
-}
-
-impl Error for CredentialStoreError {}
-
 pub trait CredentialStorePort: Send + Sync {
     fn store_credential(
         &self,
