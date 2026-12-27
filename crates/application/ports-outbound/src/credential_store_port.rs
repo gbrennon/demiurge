@@ -2,8 +2,11 @@ use value_objects::{CredentialStoreResult, NonEmptyText, RepositoryPath};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CredentialStoreError {
+    /// The credential or encryption key is invalid.
     Invalid(String),
+    /// The backing credential store is unavailable.
     Unavailable(String),
+    /// The requested operation conflicts with an existing store constraint.
     Conflict(String),
 }
 
