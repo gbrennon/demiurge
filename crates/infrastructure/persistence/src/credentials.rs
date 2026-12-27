@@ -226,9 +226,11 @@ impl CredentialStorePort for CredentialStorePortAdapter {
 
 #[cfg(test)]
 mod tests {
-    use diesel::result::DatabaseErrorKind;
+    use diesel::result::{DatabaseErrorKind, Error as DieselError};
 
-    use super::is_constraint_violation;
+    use super::{is_constraint_violation, map_credential_error};
+    use crate::errors::CredentialError;
+    use ports_outbound::CredentialStoreError;
 
     #[test]
     fn classifies_database_constraint_kinds_as_conflicts() {
@@ -239,6 +241,55 @@ mod tests {
         assert!(is_constraint_violation(DatabaseErrorKind::CheckViolation));
         assert!(!is_constraint_violation(
             DatabaseErrorKind::SerializationFailure
+        ));
+    }
+
+    #[test]
+    fn maps_credential_errors_to_port_categories() {
+        assert!(matches!(
+            map_credential_error(CredentialError::InvalidKey),
+            CredentialStoreError::Invalid(_)
+        ));
+        assert!(matches!(
+            map_credential_error(CredentialError::DecryptionFailed),
+            CredentialStoreError::Invalid(_)
+        ));
+        assert!(matches!(
+            map_credential_error(CredentialError::InvalidUtf8),
+            CredentialStoreError::Invalid(_)
+        ));
+        assert!(matches!(
+            map_credential_error(CredentialError::InvalidDatabasePath),
+            CredentialStoreError::Invalid(_)
+        ));
+        assert!(matches!(
+            map_credential_error(CredentialError::Connection(
+                diesel::ConnectionError::BadConnection("offline".to_owned())
+            )),
+            CredentialStoreError::Unavailable(_)
+        ));
+        assert!(matches!(
+            map_credential_error(CredentialError::Migration(Box::new(
+                std::io::Error::other("migration")
+            ))),
+            CredentialStoreError::Unavailable(_)
+        ));
+        assert!(matches!(
+            map_credential_error(CredentialError::Database(DieselError::NotFound)),
+            CredentialStoreError::Unavailable(_)
+        ));
+        assert!(matches!(
+            map_credential_error(CredentialError::Database(
+                DieselError::DatabaseError(
+                    DatabaseErrorKind::UniqueViolation,
+                    Box::new(String::from("unique constraint")),
+                )
+            )),
+            CredentialStoreError::Conflict(_)
+        ));
+        assert!(matches!(
+            map_credential_error(CredentialError::ConnectionPoisoned),
+            CredentialStoreError::Unavailable(_)
         ));
     }
 }

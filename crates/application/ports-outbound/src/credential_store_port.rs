@@ -28,6 +28,7 @@ pub trait CredentialStorePort: Send + Sync {
         credential: &NonEmptyText,
     ) -> Result<CredentialStoreResult, CredentialStoreError>;
 
+    /// Returns the repository credential when present, otherwise the provider-global credential.
     fn get_credential(
         &self,
         provider: &NonEmptyText,
