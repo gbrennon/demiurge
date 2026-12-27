@@ -3,12 +3,12 @@ use std::sync::{Arc, Mutex};
 use ports_inbound::{ReviewApplicationError, StoreCredentialPort, StoreCredentialRequest};
 use ports_outbound::{CredentialStoreError, CredentialStorePort};
 use services::CredentialStoreService;
-use value_objects::{NonEmptyText, RepositoryOperationResult, RepositoryPath};
+use value_objects::{CredentialStoreResult, NonEmptyText, RepositoryPath};
 
 type StoredCredential = (String, Option<String>, String);
 
 struct FakeStore {
-    result: Result<RepositoryOperationResult, CredentialStoreError>,
+    result: Result<CredentialStoreResult, CredentialStoreError>,
     calls: Arc<Mutex<Vec<StoredCredential>>>,
 }
 
@@ -18,7 +18,7 @@ impl CredentialStorePort for FakeStore {
         provider: &NonEmptyText,
         repository: Option<&RepositoryPath>,
         credential: &NonEmptyText,
-    ) -> Result<RepositoryOperationResult, CredentialStoreError> {
+    ) -> Result<CredentialStoreResult, CredentialStoreError> {
         self.calls.lock().expect("calls lock").push((
             provider.as_str().to_owned(),
             repository.map(|value| value.as_str().to_owned()),
@@ -26,17 +26,21 @@ impl CredentialStorePort for FakeStore {
         ));
         self.result.clone()
     }
+
+    fn get_credential(
+        &self,
+        _provider: &NonEmptyText,
+        _repository: Option<&RepositoryPath>,
+    ) -> Result<Option<NonEmptyText>, CredentialStoreError> {
+        Ok(None)
+    }
 }
 
 #[test]
 fn delegates_and_preserves_verification_result() {
     let calls = Arc::new(Mutex::new(Vec::new()));
     let service = CredentialStoreService::new(Arc::new(FakeStore {
-        result: Ok(RepositoryOperationResult::new(
-            Some(1),
-            String::new(),
-            String::new(),
-        )),
+        result: Ok(CredentialStoreResult::new(false)),
         calls: Arc::clone(&calls),
     }));
 
