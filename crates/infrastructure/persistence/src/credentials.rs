@@ -154,6 +154,9 @@ impl CredentialStorePortAdapter {
     }
 }
 
+// Keep storage failures actionable at the port boundary: invalid key/ciphertext
+// data is distinct from unavailable infrastructure, while uniqueness conflicts
+// remain distinguishable from both.
 fn map_credential_error(error: CredentialError) -> CredentialStoreError {
     let message = error.to_string();
 

@@ -200,6 +200,26 @@ mod tests {
     }
 
     #[test]
+    fn credential_store_port_returns_none_for_missing_credential() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = Arc::new(store_with_schema(&directory, KEY));
+        let port = CredentialStorePortAdapter::new(store);
+        let provider = NonEmptyText::new(PROVIDER).expect("provider");
+        let repository = RepositoryPath::new(REPOSITORY).expect("repository");
+
+        assert_eq!(
+            CredentialStorePort::get_credential(&port, &provider, Some(&repository))
+                .expect("missing credentials are a successful lookup"),
+            None
+        );
+    }
+
+    #[test]
+    fn credential_store_port_requires_non_empty_credentials() {
+        assert!(NonEmptyText::new("").is_err());
+    }
+
+    #[test]
     fn stores_encrypted_credential_and_round_trips() {
         let directory = TempDir::new().expect("temporary directory");
         let store = store_with_schema(&directory, KEY);
