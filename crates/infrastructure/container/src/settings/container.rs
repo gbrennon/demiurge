@@ -9,11 +9,12 @@ use crate::git_host_credentials::GitHostCredentials;
 use git_host::ForgejoGitHost;
 use llm::OpenAiCompatibleLlm;
 use message_bus::InMemoryMessageBus;
-use persistence::{EncryptedCredentialStore, SqliteWebhookStateStore};
+use persistence::{CredentialStorePortAdapter, EncryptedCredentialStore, SqliteWebhookStateStore};
+use ports_inbound::StoreCredentialPort;
 use ports_outbound::{PullRequestPort, ReviewModelPort, WebhookStatePort};
 use services::{
-    GeneratePullRequestReviewHandler, PlatformReviewService, PublishPullRequestReviewHandler,
-    PullRequestFetchedHandler, PullRequestReviewGeneratedHandler,
+    CredentialStoreService, GeneratePullRequestReviewHandler, PlatformReviewService,
+    PublishPullRequestReviewHandler, PullRequestFetchedHandler, PullRequestReviewGeneratedHandler,
     PullRequestReviewPublishedHandler, ReviewPullRequestHandler, ReviewService,
     WebhookReviewService,
 };
@@ -139,6 +140,12 @@ impl Container {
 
     pub fn provide_review_service(&self) -> ReviewService {
         ReviewService::new(self.provide_llm())
+    }
+    pub fn provide_store_credential_port(&self) -> Box<dyn StoreCredentialPort> {
+        let store: Arc<dyn ports_outbound::CredentialStorePort> = Arc::new(
+            CredentialStorePortAdapter::new(Arc::clone(&self.credentials)),
+        );
+        Box::new(CredentialStoreService::new(store))
     }
 
     pub fn provide_platform_review_service(&self) -> Result<PlatformReviewService, ContainerError> {
