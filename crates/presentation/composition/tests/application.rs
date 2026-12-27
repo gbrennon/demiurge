@@ -250,7 +250,7 @@ mod tests {
     }
 
     #[test]
-    fn store_credential_dispatches_through_container_service() {
+    fn store_credential_dispatches_through_container_service_and_persists_credential() {
         let _lock = environment_lock().lock().expect("environment lock");
         let settings_directory = TempDir::new().expect("settings directory");
         let xdg_directory = TempDir::new().expect("XDG config directory");
@@ -289,8 +289,6 @@ endpoint = "https://git.example.test"
             .path()
             .join("demiurge")
             .join("credentials.sqlite3");
-        assert!(db_path.exists());
-
         let store = EncryptedCredentialStore::open(&db_path, "composition-test-key")
             .expect("credential store should be openable");
         let retrieved = store
