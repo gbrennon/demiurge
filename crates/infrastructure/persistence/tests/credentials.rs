@@ -153,6 +153,7 @@ mod tests {
         );
     }
 
+    /// Regression guard: replacement must be exercised through the outbound port.
     #[test]
     fn credential_store_port_replaces_existing_repository_scope() {
         let directory = TempDir::new().expect("temporary directory");
