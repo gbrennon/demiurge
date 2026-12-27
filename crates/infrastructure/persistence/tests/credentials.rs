@@ -157,16 +157,17 @@ mod tests {
     fn credential_store_port_replaces_existing_repository_scope() {
         let directory = TempDir::new().expect("temporary directory");
         let store = Arc::new(store_with_schema(&directory, KEY));
-        let port = CredentialStorePortAdapter::new(Arc::clone(&store));
+        let adapter = CredentialStorePortAdapter::new(Arc::clone(&store));
+        let port: &dyn CredentialStorePort = &adapter;
         let provider = NonEmptyText::new(PROVIDER).expect("provider");
         let repository = RepositoryPath::new(REPOSITORY).expect("repository");
         let first_token = NonEmptyText::new("first").expect("first token");
         let replacement_token = NonEmptyText::new("replacement").expect("replacement token");
 
-        CredentialStorePort::store_credential(&port, &provider, Some(&repository), &first_token)
+        CredentialStorePort::store_credential(port, &provider, Some(&repository), &first_token)
             .expect("repository credential stores");
         CredentialStorePort::store_credential(
-            &port,
+            port,
             &provider,
             Some(&repository),
             &replacement_token,
@@ -174,7 +175,7 @@ mod tests {
         .expect("repository replacement stores");
 
         assert_eq!(
-            CredentialStorePort::get_credential(&port, &provider, Some(&repository))
+            CredentialStorePort::get_credential(port, &provider, Some(&repository))
                 .expect("repository credential reads through port")
                 .map(|value| value.as_str().to_owned()),
             Some("replacement".to_owned())
