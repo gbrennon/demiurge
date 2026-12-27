@@ -154,9 +154,8 @@ mod tests {
     }
 
     /// Regression guard: scope replacement must be exercised through the outbound port.
-    /// Empty raw-scope normalization is covered by the concrete-store test below.
     #[test]
-    fn credential_store_port_replaces_existing_scope_and_normalizes_empty_scope() {
+    fn credential_store_port_replaces_existing_repository_scope() {
         let directory = TempDir::new().expect("temporary directory");
         let store = Arc::new(store_with_schema(&directory, KEY));
         let adapter = CredentialStorePortAdapter::new(Arc::clone(&store));
