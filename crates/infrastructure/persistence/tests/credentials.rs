@@ -11,7 +11,7 @@ mod tests {
     use persistence::{
         CredentialStorePortAdapter, EncryptedCredentialStore, MIGRATIONS, SqliteCipher,
     };
-    use ports_outbound::CredentialStorePort;
+    use ports_outbound::{CredentialStoreError, CredentialStorePort};
     use value_objects::{NonEmptyText, RepositoryPath};
 
     const KEY: &str = "store encryption key";
@@ -181,6 +181,25 @@ mod tests {
     }
 
     #[test]
+    fn credential_store_port_classifies_decryption_failures_as_invalid() {
+        let directory = TempDir::new().expect("temporary directory");
+        let _store = store_with_schema(&directory, KEY);
+        insert_credential(&directory, PROVIDER, Some(REPOSITORY), KEY, TOKEN);
+        let wrong_store = Arc::new(
+            EncryptedCredentialStore::open(database_path(&directory), WRONG_KEY)
+                .expect("wrong key still forms a valid cipher"),
+        );
+        let port = CredentialStorePortAdapter::new(wrong_store);
+        let provider = NonEmptyText::new(PROVIDER).expect("provider");
+        let repository = RepositoryPath::new(REPOSITORY).expect("repository");
+
+        let error = CredentialStorePort::get_credential(&port, &provider, Some(&repository))
+            .expect_err("wrong key must fail through the port");
+
+        assert!(matches!(error, CredentialStoreError::Invalid(_)));
+    }
+
+    #[test]
     fn stores_encrypted_credential_and_round_trips() {
         let directory = TempDir::new().expect("temporary directory");
         let store = store_with_schema(&directory, KEY);
@@ -285,6 +304,7 @@ mod tests {
     #[test]
     fn returns_empty_repository_credential_as_global_credential() {
         let directory = TempDir::new().expect("temporary directory");
+        // Legacy databases may encode global credentials with an empty repository.
         create_legacy_database(&directory);
         insert_legacy_credential(&directory, PROVIDER, Some(""), KEY, TOKEN);
         let store = store_with_schema(&directory, KEY);

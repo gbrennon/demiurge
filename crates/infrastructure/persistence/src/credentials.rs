@@ -154,6 +154,25 @@ impl CredentialStorePortAdapter {
     }
 }
 
+fn map_credential_error(error: CredentialError) -> CredentialStoreError {
+    let message = error.to_string();
+
+    match error {
+        CredentialError::InvalidKey
+        | CredentialError::DecryptionFailed
+        | CredentialError::InvalidUtf8
+        | CredentialError::InvalidDatabasePath => CredentialStoreError::Invalid(message),
+        CredentialError::Database(diesel::result::Error::DatabaseError(
+            diesel::result::DatabaseErrorKind::UniqueViolation,
+            _,
+        )) => CredentialStoreError::Conflict(message),
+        CredentialError::Connection(_)
+        | CredentialError::Database(_)
+        | CredentialError::Migration(_)
+        | CredentialError::ConnectionPoisoned => CredentialStoreError::Unavailable(message),
+    }
+}
+
 impl CredentialStorePort for CredentialStorePortAdapter {
     fn store_credential(
         &self,
@@ -168,7 +187,7 @@ impl CredentialStorePort for CredentialStorePortAdapter {
                 credential.as_str(),
             )
             .map(|()| CredentialStoreResult::new(true))
-            .map_err(|error| CredentialStoreError::new(error.to_string()))
+            .map_err(map_credential_error)
     }
 
     fn get_credential(
@@ -178,10 +197,10 @@ impl CredentialStorePort for CredentialStorePortAdapter {
     ) -> Result<Option<NonEmptyText>, CredentialStoreError> {
         self.store
             .get(provider.as_str(), repository.map(RepositoryPath::as_str))
-            .map_err(|error| CredentialStoreError::new(error.to_string()))?
+            .map_err(map_credential_error)?
             .map(|credential| {
                 NonEmptyText::new(credential)
-                    .map_err(|error| CredentialStoreError::new(format!("{error:?}")))
+                    .map_err(|error| CredentialStoreError::Invalid(format!("{error:?}")))
             })
             .transpose()
     }
