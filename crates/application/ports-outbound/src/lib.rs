@@ -1,5 +1,6 @@
 mod command_message;
 mod command_sender;
+mod credential_store_port;
 mod errors;
 mod event_message;
 mod event_publisher;
@@ -11,6 +12,7 @@ mod webhook_state_port;
 
 pub use command_message::CommandMessage;
 pub use command_sender::CommandSender;
+pub use credential_store_port::{CredentialStoreError, CredentialStorePort};
 pub use errors::ReviewModelError;
 pub use event_message::EventMessage;
 pub use event_publisher::EventPublisher;
