@@ -18,4 +18,5 @@ tui = { path = "../tui" }
 ratatui = "0.29"
 
 [dev-dependencies]
+persistence = { path = "../../infrastructure/persistence" }
 tempfile = "3"

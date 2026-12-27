@@ -7,6 +7,7 @@ mod tests {
     use std::sync::{LazyLock, Mutex};
 
     use composition::{Application, CompositionError, ConfigArgs};
+    use persistence::EncryptedCredentialStore;
     #[cfg(unix)]
     use std::os::unix::ffi::OsStringExt;
     use tempfile::TempDir;
@@ -283,13 +284,19 @@ endpoint = "https://git.example.test"
         .expect("store-credential arguments should parse");
 
         application.run().expect("store-credential should succeed");
-        assert!(
-            xdg_directory
-                .path()
-                .join("demiurge")
-                .join("credentials.sqlite3")
-                .exists()
-        );
+
+        let db_path = xdg_directory
+            .path()
+            .join("demiurge")
+            .join("credentials.sqlite3");
+        assert!(db_path.exists());
+
+        let store = EncryptedCredentialStore::open(&db_path, "composition-test-key")
+            .expect("credential store should be openable");
+        let retrieved = store
+            .get("forgejo", Some("acme/demo"))
+            .expect("credential read");
+        assert_eq!(retrieved.as_deref(), Some("secret"));
     }
 
     #[test]
