@@ -16,3 +16,10 @@ daemon = { path = "../daemon" }
 ports-inbound = { path = "../../application/ports-inbound" }
 tui = { path = "../tui" }
 ratatui = "0.29"
+
+[dev-dependencies]
+hex = "0.4"
+hmac = "0.12"
+sha2 = "0.10"
+tempfile = "3"
+tiny_http = "0.12"
