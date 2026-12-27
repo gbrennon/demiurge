@@ -10,7 +10,6 @@ use git_host::ForgejoGitHost;
 use llm::OpenAiCompatibleLlm;
 use message_bus::InMemoryMessageBus;
 use persistence::{CredentialStorePortAdapter, EncryptedCredentialStore, SqliteWebhookStateStore};
-use ports_inbound::StoreCredentialPort;
 use ports_outbound::{PullRequestPort, ReviewModelPort, WebhookStatePort};
 use services::{
     CredentialStoreService, GeneratePullRequestReviewHandler, PlatformReviewService,
