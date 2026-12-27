@@ -4,7 +4,8 @@ mod tests {
     use diesel::prelude::*;
     use diesel::sqlite::SqliteConnection;
     use diesel_migrations::MigrationHarness;
-    use std::sync::Arc;
+    use std::sync::{Arc, Barrier};
+    use std::thread;
     use tempfile::TempDir;
 
     use persistence::credentials_schema::git_host_credentials::dsl as credentials;
@@ -262,6 +263,46 @@ mod tests {
     }
 
     #[test]
+    fn credential_store_port_supports_concurrent_access() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = Arc::new(store_with_schema(&directory, KEY));
+        let barrier = Arc::new(Barrier::new(4));
+        let handles = (0..4)
+            .map(|index| {
+                let store = Arc::clone(&store);
+                let barrier = Arc::clone(&barrier);
+                thread::spawn(move || {
+                    let port = CredentialStorePortAdapter::new(store);
+                    let provider = NonEmptyText::new(format!("forgejo-{index}")).expect("provider");
+                    let repository = RepositoryPath::new(format!("gbrennon/repository-{index}"))
+                        .expect("repository");
+                    let credential =
+                        NonEmptyText::new(format!("token-{index}")).expect("credential");
+
+                    barrier.wait();
+                    CredentialStorePort::store_credential(
+                        &port,
+                        &provider,
+                        Some(&repository),
+                        &credential,
+                    )
+                    .expect("concurrent credential stores");
+                    CredentialStorePort::get_credential(&port, &provider, Some(&repository))
+                        .expect("concurrent credential reads")
+                        .map(|value| value.as_str().to_owned())
+                })
+            })
+            .collect::<Vec<_>>();
+
+        for (index, handle) in handles.into_iter().enumerate() {
+            assert_eq!(
+                handle.join().expect("concurrent worker joins"),
+                Some(format!("token-{index}"))
+            );
+        }
+    }
+
+    #[test]
     fn stores_encrypted_credential_and_round_trips() {
         let directory = TempDir::new().expect("temporary directory");
         let store = store_with_schema(&directory, KEY);
@@ -295,8 +336,11 @@ mod tests {
         let store = store_with_schema(&directory, KEY);
 
         store
+            .store(PROVIDER, None, "first-global-token")
+            .expect("initial global credential stores");
+        store
             .store(PROVIDER, Some(""), TOKEN)
-            .expect("global credential stores");
+            .expect("empty repository scope replaces global credential");
 
         assert_eq!(
             store
