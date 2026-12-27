@@ -127,8 +127,8 @@ impl Application {
                 self.run_platform_review(&platform_service)
             }
             "store-credential" => {
-                let credential_port = container.provide_store_credential_port();
-                self.run_store_credential(credential_port.as_ref())
+                let credential_service = container.provide_store_credential_port();
+                self.run_store_credential(&credential_service)
             }
             "daemon" => {
                 let (bind, path, secret) = container.webhook_runtime_settings()?;

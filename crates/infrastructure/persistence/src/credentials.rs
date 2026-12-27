@@ -225,8 +225,9 @@ impl CredentialStorePort for CredentialStorePortAdapter {
             .get(provider.as_str(), repository.map(RepositoryPath::as_str))
             .map_err(map_credential_error)?
             .map(|credential| {
-                NonEmptyText::new(credential)
-                    .map_err(|error| CredentialStoreError::Invalid(format!("{error:?}")))
+                NonEmptyText::new(credential).map_err(|_| {
+                    CredentialStoreError::Invalid("stored credential must not be empty".to_owned())
+                })
             })
             .transpose()
     }

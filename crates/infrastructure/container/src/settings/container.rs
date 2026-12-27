@@ -141,11 +141,12 @@ impl Container {
     pub fn provide_review_service(&self) -> ReviewService {
         ReviewService::new(self.provide_llm())
     }
-    pub fn provide_store_credential_port(&self) -> Box<dyn StoreCredentialPort> {
+
+    pub fn provide_store_credential_port(&self) -> CredentialStoreService {
         let store: Arc<dyn ports_outbound::CredentialStorePort> = Arc::new(
             CredentialStorePortAdapter::new(Arc::clone(&self.credentials)),
         );
-        Box::new(CredentialStoreService::new(store))
+        CredentialStoreService::new(store)
     }
 
     pub fn provide_platform_review_service(&self) -> Result<PlatformReviewService, ContainerError> {
