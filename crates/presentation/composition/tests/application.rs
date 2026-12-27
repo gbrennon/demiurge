@@ -7,6 +7,7 @@ mod tests {
     use std::sync::{LazyLock, Mutex};
 
     use composition::{Application, CompositionError, ConfigArgs};
+    use container::ContainerError;
     #[cfg(unix)]
     use std::os::unix::ffi::OsStringExt;
     use tempfile::TempDir;
@@ -31,6 +32,20 @@ mod tests {
             unsafe {
                 env::set_var("XDG_CONFIG_HOME", xdg_config_home);
                 env::set_var("DEMIURGE_ENCRYPTION_KEY", encryption_key);
+            }
+
+            guard
+        }
+
+        fn without_encryption_key(xdg_config_home: &Path) -> Self {
+            let guard = Self {
+                xdg_config_home: env::var_os("XDG_CONFIG_HOME"),
+                encryption_key: env::var_os("DEMIURGE_ENCRYPTION_KEY"),
+            };
+
+            unsafe {
+                env::set_var("XDG_CONFIG_HOME", xdg_config_home);
+                env::remove_var("DEMIURGE_ENCRYPTION_KEY");
             }
 
             guard
@@ -290,6 +305,48 @@ endpoint = "https://git.example.test"
                 .join("credentials.sqlite3")
                 .exists()
         );
+    }
+
+    #[test]
+    fn store_credential_requires_encryption_key() {
+        let _lock = environment_lock().lock().expect("environment lock");
+        let settings_directory = TempDir::new().expect("settings directory");
+        let xdg_directory = TempDir::new().expect("XDG config directory");
+        let settings_path = settings_directory.path().join("settings.toml");
+        std::fs::write(
+            &settings_path,
+            r#"
+[llm]
+endpoint = "http://llm.example.test"
+model = "test-model"
+
+[git_host]
+endpoint = "https://git.example.test"
+"#,
+        )
+        .expect("settings write");
+        let _environment = EnvironmentGuard::without_encryption_key(xdg_directory.path());
+
+        let application = Application::from_arguments([
+            OsString::from("demiurge"),
+            OsString::from("--config"),
+            settings_path.as_os_str().to_owned(),
+            OsString::from("store-credential"),
+            OsString::from("--provider"),
+            OsString::from("forgejo"),
+            OsString::from("--credential"),
+            OsString::from("secret"),
+        ])
+        .expect("store-credential arguments should parse");
+
+        let result = application.run();
+
+        assert!(matches!(
+            result,
+            Err(CompositionError::Container(
+                ContainerError::MissingEncryptionKey
+            ))
+        ));
     }
 
     #[test]
