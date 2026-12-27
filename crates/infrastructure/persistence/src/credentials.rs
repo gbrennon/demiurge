@@ -155,8 +155,20 @@ impl CredentialStorePortAdapter {
 }
 
 // Keep storage failures actionable at the port boundary: invalid key/ciphertext
-// data is distinct from unavailable infrastructure, while uniqueness conflicts
+// data is distinct from unavailable infrastructure, while constraint conflicts
 // remain distinguishable from both.
+fn is_constraint_violation(kind: diesel::result::DatabaseErrorKind) -> bool {
+    matches!(
+        kind,
+        diesel::result::DatabaseErrorKind::UniqueViolation
+            | diesel::result::DatabaseErrorKind::ForeignKeyViolation
+            | diesel::result::DatabaseErrorKind::RestrictViolation
+            | diesel::result::DatabaseErrorKind::NotNullViolation
+            | diesel::result::DatabaseErrorKind::CheckViolation
+            | diesel::result::DatabaseErrorKind::ExclusionViolation
+    )
+}
+
 fn map_credential_error(error: CredentialError) -> CredentialStoreError {
     let message = error.to_string();
 
@@ -165,10 +177,11 @@ fn map_credential_error(error: CredentialError) -> CredentialStoreError {
         | CredentialError::DecryptionFailed
         | CredentialError::InvalidUtf8
         | CredentialError::InvalidDatabasePath => CredentialStoreError::Invalid(message),
-        CredentialError::Database(diesel::result::Error::DatabaseError(
-            diesel::result::DatabaseErrorKind::UniqueViolation,
-            _,
-        )) => CredentialStoreError::Conflict(message),
+        CredentialError::Database(diesel::result::Error::DatabaseError(kind, _))
+            if is_constraint_violation(kind) =>
+        {
+            CredentialStoreError::Conflict(message)
+        }
         CredentialError::Connection(_)
         | CredentialError::Database(_)
         | CredentialError::Migration(_)
@@ -189,6 +202,7 @@ impl CredentialStorePort for CredentialStorePortAdapter {
                 repository.map(RepositoryPath::as_str),
                 credential.as_str(),
             )
+            // A committed encrypted write is the verified success state exposed by this port.
             .map(|()| CredentialStoreResult::new(true))
             .map_err(map_credential_error)
     }
@@ -206,5 +220,24 @@ impl CredentialStorePort for CredentialStorePortAdapter {
                     .map_err(|error| CredentialStoreError::Invalid(format!("{error:?}")))
             })
             .transpose()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use diesel::result::DatabaseErrorKind;
+
+    use super::is_constraint_violation;
+
+    #[test]
+    fn classifies_database_constraint_kinds_as_conflicts() {
+        assert!(is_constraint_violation(DatabaseErrorKind::UniqueViolation));
+        assert!(is_constraint_violation(
+            DatabaseErrorKind::ForeignKeyViolation
+        ));
+        assert!(is_constraint_violation(DatabaseErrorKind::CheckViolation));
+        assert!(!is_constraint_violation(
+            DatabaseErrorKind::SerializationFailure
+        ));
     }
 }

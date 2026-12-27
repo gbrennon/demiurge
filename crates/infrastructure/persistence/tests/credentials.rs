@@ -173,9 +173,9 @@ mod tests {
         .expect("repository replacement stores");
 
         assert_eq!(
-            store
-                .get(PROVIDER, Some(REPOSITORY))
-                .expect("repository credential reads"),
+            CredentialStorePort::get_credential(&port, &provider, Some(&repository))
+                .expect("repository credential reads through port")
+                .map(|value| value.as_str().to_owned()),
             Some("replacement".to_owned())
         );
     }
