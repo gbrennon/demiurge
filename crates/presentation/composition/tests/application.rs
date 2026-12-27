@@ -296,7 +296,11 @@ endpoint = "https://git.example.test"
         let retrieved = store
             .get("forgejo", Some("acme/demo"))
             .expect("credential read");
-        assert_eq!(retrieved.as_deref(), Some("secret"));
+        assert_eq!(
+            retrieved.as_deref(),
+            Some("secret"),
+            "stored credential must round-trip through the composition root"
+        );
     }
 
     #[test]
