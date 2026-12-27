@@ -177,10 +177,7 @@ impl CredentialStorePort for CredentialStorePortAdapter {
         repository: Option<&RepositoryPath>,
     ) -> Result<Option<NonEmptyText>, CredentialStoreError> {
         self.store
-            .get(
-                provider.as_str(),
-                repository.map(RepositoryPath::as_str),
-            )
+            .get(provider.as_str(), repository.map(RepositoryPath::as_str))
             .map_err(|error| CredentialStoreError::new(error.to_string()))?
             .map(|credential| {
                 NonEmptyText::new(credential)

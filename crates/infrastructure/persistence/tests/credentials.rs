@@ -123,14 +123,9 @@ mod tests {
         let repository_token = NonEmptyText::new("repository-token").expect("repository token");
 
         assert!(
-            CredentialStorePort::store_credential(
-                &port,
-                &provider,
-                None,
-                &global_token,
-            )
-            .expect("global credential stores")
-            .is_verified()
+            CredentialStorePort::store_credential(&port, &provider, None, &global_token,)
+                .expect("global credential stores")
+                .is_verified()
         );
         assert!(
             CredentialStorePort::store_credential(
@@ -144,23 +139,15 @@ mod tests {
         );
 
         assert_eq!(
-            CredentialStorePort::get_credential(
-                &port,
-                &provider,
-                None,
-            )
-            .expect("global credential reads through port")
-            .map(|value| value.as_str().to_owned()),
+            CredentialStorePort::get_credential(&port, &provider, None,)
+                .expect("global credential reads through port")
+                .map(|value| value.as_str().to_owned()),
             Some(TOKEN.to_owned())
         );
         assert_eq!(
-            CredentialStorePort::get_credential(
-                &port,
-                &provider,
-                Some(&repository),
-            )
-            .expect("repository credential reads through port")
-            .map(|value| value.as_str().to_owned()),
+            CredentialStorePort::get_credential(&port, &provider, Some(&repository),)
+                .expect("repository credential reads through port")
+                .map(|value| value.as_str().to_owned()),
             Some("repository-token".to_owned())
         );
     }

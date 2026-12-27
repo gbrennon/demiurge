@@ -2,8 +2,8 @@
 mod tests {
     use diesel::prelude::*;
     use diesel::sqlite::SqliteConnection;
-    use persistence::credentials_schema::daemon_webhook_deliveries::dsl as deliveries;
     use persistence::SqliteWebhookStateStore;
+    use persistence::credentials_schema::daemon_webhook_deliveries::dsl as deliveries;
     use ports_outbound::WebhookStatePort;
     use tempfile::TempDir;
     use value_objects::{
