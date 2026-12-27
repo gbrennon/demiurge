@@ -17,7 +17,7 @@ impl CredentialStoreError {
     }
 }
 
-pub trait CredentialStorePort {
+pub trait CredentialStorePort: Send + Sync {
     fn store_credential(
         &self,
         provider: &NonEmptyText,
