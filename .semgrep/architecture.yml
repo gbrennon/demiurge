@@ -785,7 +785,7 @@ rules:
     patterns:
       - pattern-either:
           - pattern-regex: '(?ms)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+\w+\s*(?:<[^>{}]*>)?\s*\([^)]*\)\s*->\s*(?!Result\s*<)[A-Za-z_][^;{]*(?:;|\{)'
-          - pattern-regex: '(?ms)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+\w+\s*(?:<[^>{}]*>)?\s*\([^)]*\)\s*->\s*Result\s*<\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|PullRequest|ReviewModelRequest|ReviewModelResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|RepositoryOperationResult|WebhookDeliveryClaim|WebhookRepositoryStatus|WebhookStateMutation)\b)[^,>]+\s*,'
+          - pattern-regex: '(?ms)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+\w+\s*(?:<[^>{}]*>)?\s*\([^)]*\)\s*->\s*Result\s*<\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|CredentialStoreResult|FindingId|FindingSeverity|FindingStatus|PullRequest|ReviewModelRequest|ReviewModelResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|RepositoryOperationResult|WebhookDeliveryClaim|WebhookRepositoryStatus|WebhookStateMutation)\b)[^,>]+\s*,'
       - pattern-not-regex: '(?m)^\s*fn\s+(?:send|publish)\s*\([^)]*:\s*(?:CommandMessage|EventMessage)\b\)\s*->\s*Result\s*<\s*\(\),\s*MessageDispatchError\s*>'
       - pattern-not-regex: '(?m)^\s*pub\s+fn\s+(?:new|type_id|type_name|downcast_ref)\b'
 

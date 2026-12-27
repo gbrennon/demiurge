@@ -1,18 +1,21 @@
-use value_objects::{NonEmptyText, RepositoryOperationResult, RepositoryPath};
+use value_objects::{CredentialStoreResult, NonEmptyText, RepositoryPath};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CredentialStoreError {
-    Message(String),
+    /// The credential or encryption key is invalid.
+    Invalid(String),
+    /// The backing credential store is unavailable.
+    Unavailable(String),
+    /// The requested operation conflicts with an existing store constraint.
+    Conflict(String),
 }
 
 impl CredentialStoreError {
-    pub fn new(message: impl Into<String>) -> Self {
-        Self::Message(message.into())
-    }
-
     pub fn message(&self) -> &str {
         match self {
-            Self::Message(message) => message,
+            Self::Invalid(message) | Self::Unavailable(message) | Self::Conflict(message) => {
+                message
+            }
         }
     }
 }
@@ -23,5 +26,12 @@ pub trait CredentialStorePort: Send + Sync {
         provider: &NonEmptyText,
         repository: Option<&RepositoryPath>,
         credential: &NonEmptyText,
-    ) -> Result<RepositoryOperationResult, CredentialStoreError>;
+    ) -> Result<CredentialStoreResult, CredentialStoreError>;
+
+    /// Returns the repository credential when present, otherwise the provider-global credential.
+    fn get_credential(
+        &self,
+        provider: &NonEmptyText,
+        repository: Option<&RepositoryPath>,
+    ) -> Result<Option<NonEmptyText>, CredentialStoreError>;
 }

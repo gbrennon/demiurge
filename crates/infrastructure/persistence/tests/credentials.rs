@@ -4,10 +4,16 @@ mod tests {
     use diesel::prelude::*;
     use diesel::sqlite::SqliteConnection;
     use diesel_migrations::MigrationHarness;
+    use std::sync::{Arc, Barrier};
+    use std::thread;
     use tempfile::TempDir;
 
     use persistence::credentials_schema::git_host_credentials::dsl as credentials;
-    use persistence::{EncryptedCredentialStore, MIGRATIONS, SqliteCipher};
+    use persistence::{
+        CredentialStorePortAdapter, EncryptedCredentialStore, MIGRATIONS, SqliteCipher,
+    };
+    use ports_outbound::{CredentialStoreError, CredentialStorePort};
+    use value_objects::{NonEmptyText, RepositoryPath};
 
     const KEY: &str = "store encryption key";
     const WRONG_KEY: &str = "wrong encryption key";
@@ -106,6 +112,198 @@ mod tests {
             .execute(&mut connection)
             .expect("credential inserts");
     }
+
+    #[test]
+    fn credential_store_port_stores_global_and_repository_credentials() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = Arc::new(store_with_schema(&directory, KEY));
+        let port = CredentialStorePortAdapter::new(Arc::clone(&store));
+        let provider = NonEmptyText::new(PROVIDER).expect("provider");
+        let global_token = NonEmptyText::new(TOKEN).expect("global token");
+        let repository = RepositoryPath::new(REPOSITORY).expect("repository");
+        let repository_token = NonEmptyText::new("repository-token").expect("repository token");
+
+        assert!(
+            CredentialStorePort::store_credential(&port, &provider, None, &global_token,)
+                .expect("global credential stores")
+                .is_verified()
+        );
+        assert!(
+            CredentialStorePort::store_credential(
+                &port,
+                &provider,
+                Some(&repository),
+                &repository_token,
+            )
+            .expect("repository credential stores")
+            .is_verified()
+        );
+
+        assert_eq!(
+            CredentialStorePort::get_credential(&port, &provider, None,)
+                .expect("global credential reads through port")
+                .map(|value| value.as_str().to_owned()),
+            Some(TOKEN.to_owned())
+        );
+        assert_eq!(
+            CredentialStorePort::get_credential(&port, &provider, Some(&repository),)
+                .expect("repository credential reads through port")
+                .map(|value| value.as_str().to_owned()),
+            Some("repository-token".to_owned())
+        );
+    }
+
+    /// Regression guard: scope replacement must be exercised through the outbound port.
+    #[test]
+    fn credential_store_port_replaces_existing_repository_scope() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = Arc::new(store_with_schema(&directory, KEY));
+        let adapter = CredentialStorePortAdapter::new(Arc::clone(&store));
+        let port: &dyn CredentialStorePort = &adapter;
+        let provider = NonEmptyText::new(PROVIDER).expect("provider");
+        let repository = RepositoryPath::new(REPOSITORY).expect("repository");
+        let first_token = NonEmptyText::new("first").expect("first token");
+        let replacement_token = NonEmptyText::new("replacement").expect("replacement token");
+
+        CredentialStorePort::store_credential(port, &provider, Some(&repository), &first_token)
+            .expect("repository credential stores");
+        CredentialStorePort::store_credential(
+            port,
+            &provider,
+            Some(&repository),
+            &replacement_token,
+        )
+        .expect("repository replacement stores");
+
+        assert_eq!(
+            CredentialStorePort::get_credential(port, &provider, Some(&repository))
+                .expect("repository credential reads through port")
+                .map(|value| value.as_str().to_owned()),
+            Some("replacement".to_owned())
+        );
+    }
+
+    #[test]
+    fn credential_store_port_replaces_existing_global_scope() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = Arc::new(store_with_schema(&directory, KEY));
+        let port = CredentialStorePortAdapter::new(store);
+        let provider = NonEmptyText::new(PROVIDER).expect("provider");
+        let first = NonEmptyText::new("first-global").expect("first credential");
+        let replacement = NonEmptyText::new("replacement-global").expect("replacement credential");
+
+        CredentialStorePort::store_credential(&port, &provider, None, &first)
+            .expect("first global credential stores");
+        CredentialStorePort::store_credential(&port, &provider, None, &replacement)
+            .expect("replacement global credential stores");
+
+        assert_eq!(
+            CredentialStorePort::get_credential(&port, &provider, None)
+                .expect("global credential reads through port")
+                .map(|value| value.as_str().to_owned()),
+            Some("replacement-global".to_owned())
+        );
+    }
+
+    #[test]
+    fn credential_store_port_classifies_decryption_failures_as_invalid() {
+        let directory = TempDir::new().expect("temporary directory");
+        let _store = store_with_schema(&directory, KEY);
+        insert_credential(&directory, PROVIDER, Some(REPOSITORY), KEY, TOKEN);
+        let wrong_store = Arc::new(
+            EncryptedCredentialStore::open(database_path(&directory), WRONG_KEY)
+                .expect("wrong key still forms a valid cipher"),
+        );
+        let port = CredentialStorePortAdapter::new(wrong_store);
+        let provider = NonEmptyText::new(PROVIDER).expect("provider");
+        let repository = RepositoryPath::new(REPOSITORY).expect("repository");
+
+        let error = CredentialStorePort::get_credential(&port, &provider, Some(&repository))
+            .expect_err("wrong key must fail through the port");
+
+        assert!(matches!(error, CredentialStoreError::Invalid(_)));
+    }
+
+    #[test]
+    fn credential_store_port_returns_none_for_missing_credential() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = Arc::new(store_with_schema(&directory, KEY));
+        let port = CredentialStorePortAdapter::new(store);
+        let provider = NonEmptyText::new(PROVIDER).expect("provider");
+        let repository = RepositoryPath::new(REPOSITORY).expect("repository");
+
+        assert_eq!(
+            CredentialStorePort::get_credential(&port, &provider, Some(&repository))
+                .expect("missing credentials are a successful lookup"),
+            None
+        );
+    }
+
+    #[test]
+    fn credential_store_port_requires_non_empty_credentials() {
+        assert!(NonEmptyText::new("").is_err());
+    }
+
+    #[test]
+    fn credential_store_port_falls_back_to_global_credential() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = Arc::new(store_with_schema(&directory, KEY));
+        let port = CredentialStorePortAdapter::new(store);
+        let provider = NonEmptyText::new(PROVIDER).expect("provider");
+        let repository = RepositoryPath::new(REPOSITORY).expect("repository");
+        let credential = NonEmptyText::new(TOKEN).expect("credential");
+
+        CredentialStorePort::store_credential(&port, &provider, None, &credential)
+            .expect("global credential stores");
+
+        assert_eq!(
+            CredentialStorePort::get_credential(&port, &provider, Some(&repository))
+                .expect("repository lookup falls back to global credential")
+                .map(|value| value.as_str().to_owned()),
+            Some(TOKEN.to_owned())
+        );
+    }
+
+    #[test]
+    fn credential_store_port_supports_concurrent_access() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = Arc::new(store_with_schema(&directory, KEY));
+        let barrier = Arc::new(Barrier::new(4));
+        let handles = (0..4)
+            .map(|index| {
+                let store = Arc::clone(&store);
+                let barrier = Arc::clone(&barrier);
+                thread::spawn(move || {
+                    let port = CredentialStorePortAdapter::new(store);
+                    let provider = NonEmptyText::new(format!("forgejo-{index}")).expect("provider");
+                    let repository = RepositoryPath::new(format!("gbrennon/repository-{index}"))
+                        .expect("repository");
+                    let credential =
+                        NonEmptyText::new(format!("token-{index}")).expect("credential");
+
+                    barrier.wait();
+                    CredentialStorePort::store_credential(
+                        &port,
+                        &provider,
+                        Some(&repository),
+                        &credential,
+                    )
+                    .expect("concurrent credential stores");
+                    CredentialStorePort::get_credential(&port, &provider, Some(&repository))
+                        .expect("concurrent credential reads")
+                        .map(|value| value.as_str().to_owned())
+                })
+            })
+            .collect::<Vec<_>>();
+
+        for (index, handle) in handles.into_iter().enumerate() {
+            assert_eq!(
+                handle.join().expect("concurrent worker joins"),
+                Some(format!("token-{index}"))
+            );
+        }
+    }
+
     #[test]
     fn stores_encrypted_credential_and_round_trips() {
         let directory = TempDir::new().expect("temporary directory");
@@ -134,14 +332,18 @@ mod tests {
         assert!(!String::from_utf8_lossy(&ciphertext).contains(TOKEN));
     }
 
+    /// Exercises the concrete raw-string API; the port-facing replacement test is separate.
     #[test]
     fn normalizes_empty_repository_scope_when_storing() {
         let directory = TempDir::new().expect("temporary directory");
         let store = store_with_schema(&directory, KEY);
 
         store
+            .store(PROVIDER, None, "first-global-token")
+            .expect("initial global credential stores");
+        store
             .store(PROVIDER, Some(""), TOKEN)
-            .expect("global credential stores");
+            .expect("empty repository scope replaces global credential");
 
         assert_eq!(
             store
@@ -211,6 +413,7 @@ mod tests {
     #[test]
     fn returns_empty_repository_credential_as_global_credential() {
         let directory = TempDir::new().expect("temporary directory");
+        // Legacy databases may encode global credentials with an empty repository.
         create_legacy_database(&directory);
         insert_legacy_credential(&directory, PROVIDER, Some(""), KEY, TOKEN);
         let store = store_with_schema(&directory, KEY);
@@ -268,6 +471,7 @@ mod tests {
             )
         ));
     }
+
     #[test]
     fn normalizes_duplicate_null_global_credentials_before_index_creation() {
         let directory = TempDir::new().expect("temporary directory");
