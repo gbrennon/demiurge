@@ -269,9 +269,9 @@ mod tests {
             CredentialStoreError::Unavailable(_)
         ));
         assert!(matches!(
-            map_credential_error(CredentialError::Migration(Box::new(
-                std::io::Error::other("migration")
-            ))),
+            map_credential_error(CredentialError::Migration(Box::new(std::io::Error::other(
+                "migration"
+            )))),
             CredentialStoreError::Unavailable(_)
         ));
         assert!(matches!(
@@ -279,12 +279,10 @@ mod tests {
             CredentialStoreError::Unavailable(_)
         ));
         assert!(matches!(
-            map_credential_error(CredentialError::Database(
-                DieselError::DatabaseError(
-                    DatabaseErrorKind::UniqueViolation,
-                    Box::new(String::from("unique constraint")),
-                )
-            )),
+            map_credential_error(CredentialError::Database(DieselError::DatabaseError(
+                DatabaseErrorKind::UniqueViolation,
+                Box::new(String::from("unique constraint")),
+            ))),
             CredentialStoreError::Conflict(_)
         ));
         assert!(matches!(
