@@ -220,6 +220,26 @@ mod tests {
     }
 
     #[test]
+    fn credential_store_port_falls_back_to_global_credential() {
+        let directory = TempDir::new().expect("temporary directory");
+        let store = Arc::new(store_with_schema(&directory, KEY));
+        let port = CredentialStorePortAdapter::new(store);
+        let provider = NonEmptyText::new(PROVIDER).expect("provider");
+        let repository = RepositoryPath::new(REPOSITORY).expect("repository");
+        let credential = NonEmptyText::new(TOKEN).expect("credential");
+
+        CredentialStorePort::store_credential(&port, &provider, None, &credential)
+            .expect("global credential stores");
+
+        assert_eq!(
+            CredentialStorePort::get_credential(&port, &provider, Some(&repository))
+                .expect("repository lookup falls back to global credential")
+                .map(|value| value.as_str().to_owned()),
+            Some(TOKEN.to_owned())
+        );
+    }
+
+    #[test]
     fn stores_encrypted_credential_and_round_trips() {
         let directory = TempDir::new().expect("temporary directory");
         let store = store_with_schema(&directory, KEY);
