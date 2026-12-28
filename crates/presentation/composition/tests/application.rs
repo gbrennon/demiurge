@@ -305,6 +305,7 @@ endpoint = "https://git.example.test"
             .join("credentials.sqlite3");
         let store = EncryptedCredentialStore::open(&db_path, "composition-test-key")
             .expect("credential store should be openable");
+        // Read back through persistence to prove the full composition path stored the value.
         let retrieved = store
             .get("forgejo", Some("acme/demo"))
             .expect("credential read")
