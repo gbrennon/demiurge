@@ -6,6 +6,7 @@ use std::sync::{Arc, mpsc};
 use super::Settings;
 use crate::errors::{ContainerError, WebhookStateError};
 use crate::git_host_credentials::GitHostCredentials;
+use crate::webhook_runtime_settings::WebhookRuntimeSettings;
 use git_host::ForgejoGitHost;
 use llm::OpenAiCompatibleLlm;
 use message_bus::InMemoryMessageBus;
@@ -165,12 +166,12 @@ impl Container {
         ))
     }
 
-    pub fn webhook_runtime_settings(&self) -> Result<(String, String, String), ContainerError> {
+    pub fn webhook_runtime_settings(&self) -> Result<WebhookRuntimeSettings, ContainerError> {
         let secret = env::var(WEBHOOK_SECRET_ENV)
             .ok()
             .filter(|secret| !secret.is_empty())
             .ok_or(ContainerError::MissingWebhookSecret)?;
-        Ok((
+        Ok(WebhookRuntimeSettings::new(
             self.settings.daemon_bind().to_owned(),
             self.settings.daemon_path().to_owned(),
             secret,

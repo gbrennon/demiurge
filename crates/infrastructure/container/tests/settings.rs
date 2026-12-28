@@ -175,16 +175,12 @@ endpoint = "https://git.example.test"
             "[daemon]\nbind = \"127.0.0.1:9090\"\npath = \"/hooks/forgejo\"",
         ))
         .expect("container");
-        assert_eq!(
-            container
-                .webhook_runtime_settings()
-                .expect("runtime settings"),
-            (
-                "127.0.0.1:9090".to_owned(),
-                "/hooks/forgejo".to_owned(),
-                "settings-secret".to_owned(),
-            )
-        );
+        let runtime_settings = container
+            .webhook_runtime_settings()
+            .expect("runtime settings");
+        assert_eq!(runtime_settings.bind(), "127.0.0.1:9090");
+        assert_eq!(runtime_settings.path(), "/hooks/forgejo");
+        assert_eq!(runtime_settings.secret(), "settings-secret");
     }
 
     #[test]
@@ -198,16 +194,12 @@ endpoint = "https://git.example.test"
 
         let container =
             Container::from_settings_path(write_settings(&directory, "", "")).expect("container");
-        assert_eq!(
-            container
-                .webhook_runtime_settings()
-                .expect("runtime settings"),
-            (
-                "127.0.0.1:8080".to_owned(),
-                "/webhooks/forgejo".to_owned(),
-                "settings-secret".to_owned(),
-            )
-        );
+        let runtime_settings = container
+            .webhook_runtime_settings()
+            .expect("runtime settings");
+        assert_eq!(runtime_settings.bind(), "127.0.0.1:8080");
+        assert_eq!(runtime_settings.path(), "/webhooks/forgejo");
+        assert_eq!(runtime_settings.secret(), "settings-secret");
     }
 
     #[test]

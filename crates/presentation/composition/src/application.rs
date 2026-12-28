@@ -2,7 +2,7 @@ use std::{cell::RefCell, env, error::Error, ffi::OsString, io, path::PathBuf, ti
 
 use clap::Parser;
 use cli::{Cli, CliError};
-use container::{Container, ContainerError};
+use container::{Container, ContainerError, WebhookRuntimeSettings};
 use crossterm::{
     event::{self, Event, KeyCode},
     execute,
@@ -127,13 +127,13 @@ impl Application {
                 self.run_platform_review(&platform_service)
             }
             "store-credential" => {
-                let credential_service = container.provide_store_credential_port();
-                self.run_store_credential(&credential_service)
+                let credential_port = container.provide_store_credential_port();
+                self.run_store_credential(&credential_port)
             }
             "daemon" => {
-                let (bind, path, secret) = container.webhook_runtime_settings()?;
+                let runtime_settings = container.webhook_runtime_settings()?;
                 let webhook_service = container.provide_webhook_review_service()?;
-                self.run_daemon(&webhook_service, &bind, path, secret)
+                self.run_daemon(&webhook_service, &runtime_settings)
             }
             "tui" => {
                 let review_service = container.provide_review_service();
@@ -175,11 +175,14 @@ impl Application {
     fn run_daemon(
         &self,
         port: &dyn WebhookReviewPort,
-        bind: &str,
-        path: String,
-        secret: String,
+        runtime_settings: &WebhookRuntimeSettings,
     ) -> Result<(), CompositionError> {
-        Daemon::new(port, path, secret).run(bind)?;
+        Daemon::new(
+            port,
+            runtime_settings.path().to_owned(),
+            runtime_settings.secret().to_owned(),
+        )
+        .run(runtime_settings.bind())?;
         Ok(())
     }
 
