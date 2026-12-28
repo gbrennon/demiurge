@@ -11,7 +11,7 @@ Demiurge is a Rust workspace for reviewing pull requests with an OpenAI-compatib
 - `daemon` accepts signed Forgejo `pull_request` webhooks over HTTP and deduplicates delivery IDs.
 - `tui` is a compatibility terminal mode initialized from environment variables and submits the same one-shot request.
 
-The Forgejo Git-host and local VCS adapters are implemented and constructible, but they are not connected to the current review path. The additional JSON DTO/port pairs are declared and tested contracts, not implemented review orchestration. Structured findings, persistence, and multi-agent orchestration remain open boundaries.
+The signed Forgejo webhook daemon is wired through composition to the platform-review service, with SQLite-backed webhook delivery state and inbound/outbound ports coordinating configured repository reviews.
 
 Read the [documentation index](docs/README.md), [canonical architecture](docs/architecture.md), [application interaction](docs/application/interaction.md), and [development guide](docs/development.md) for the implementation details.
 

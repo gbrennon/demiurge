@@ -65,12 +65,15 @@ impl<'a> Daemon<'a> {
         if let Err(outcome) = validate_route(method, path, &self.path) {
             return outcome;
         }
-        let (delivery_id, signature) = match request_metadata(headers) {
+        let (delivery_id, event, signature) = match request_metadata(headers) {
             Ok(metadata) => metadata,
             Err(outcome) => return outcome,
         };
         if !valid_signature(&self.secret, signature, body) {
             return Outcome::unauthorized();
+        }
+        if event != "pull_request" {
+            return Outcome::ignored();
         }
         let payload = match parse_payload(body) {
             Ok(payload) => payload,
@@ -106,21 +109,19 @@ fn validate_route(method: &str, path: &str, configured_path: &str) -> Result<(),
     Ok(())
 }
 
-fn request_metadata(headers: &[tiny_http::Header]) -> Result<(String, &str), Outcome> {
+fn request_metadata(headers: &[tiny_http::Header]) -> Result<(String, &str, &str), Outcome> {
     if !has_header(headers, "Content-Type", "application/json") {
         return Err(Outcome::error(400, "content type must be application/json"));
     }
-    let event = header_value(headers, "X-Gitea-Event")
+    let event = header_value_alias(headers, "X-Gitea-Event", "X-Forgejo-Event")
         .ok_or_else(|| Outcome::error(400, "event header is required"))?;
-    if event != "pull_request" {
-        return Err(Outcome::ignored());
-    }
-    let delivery_id = header_value(headers, "X-Gitea-Delivery")
+    let delivery_id = header_value_alias(headers, "X-Gitea-Delivery", "X-Forgejo-Delivery")
         .filter(|value| !value.is_empty())
         .ok_or_else(|| Outcome::error(400, "delivery id is required"))?
         .to_owned();
-    let signature = header_value(headers, "X-Gitea-Signature").ok_or_else(Outcome::unauthorized)?;
-    Ok((delivery_id, signature))
+    let signature = header_value_alias(headers, "X-Gitea-Signature", "X-Forgejo-Signature")
+        .ok_or_else(Outcome::unauthorized)?;
+    Ok((delivery_id, event, signature))
 }
 
 fn parse_payload(body: &[u8]) -> Result<WebhookPayload, Outcome> {
@@ -172,7 +173,22 @@ fn has_header(headers: &[tiny_http::Header], name: &str, expected: &str) -> bool
     header_value(headers, name).is_some_and(|value| value == expected)
 }
 
+fn header_value_alias<'a>(
+    headers: &'a [tiny_http::Header],
+    canonical: &str,
+    alias: &str,
+) -> Option<&'a str> {
+    header_value(headers, canonical).or_else(|| header_value(headers, alias))
+}
+
 fn valid_signature(secret: &str, signature: &str, body: &[u8]) -> bool {
+    if signature.is_empty()
+        || !signature
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    {
+        return false;
+    }
     let Ok(expected) = hex::decode(signature) else {
         return false;
     };
