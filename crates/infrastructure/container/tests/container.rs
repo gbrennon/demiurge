@@ -291,16 +291,12 @@ path = "/hooks/forgejo"
 
         let container =
             Container::from_settings_path(settings_path(&settings_directory)).expect("container");
-        assert_eq!(
-            container
-                .webhook_runtime_settings()
-                .expect("runtime settings"),
-            (
-                "127.0.0.1:9090".to_owned(),
-                "/hooks/forgejo".to_owned(),
-                "webhook-secret".to_owned(),
-            )
-        );
+        let runtime_settings = container
+            .webhook_runtime_settings()
+            .expect("runtime settings");
+        assert_eq!(runtime_settings.bind(), "127.0.0.1:9090");
+        assert_eq!(runtime_settings.path(), "/hooks/forgejo");
+        assert_eq!(runtime_settings.secret(), "webhook-secret");
     }
 
     #[test]
