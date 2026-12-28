@@ -125,18 +125,20 @@ name = "{REPOSITORY}"
 }
 
 fn daemon_binary() -> PathBuf {
-    let test_binary = std::env::current_exe().expect("test executable path");
-    let debug_directory = test_binary
+    let mut directory = std::env::current_exe()
+        .expect("test executable path")
         .parent()
-        .and_then(Path::parent)
-        .expect("test executable should be under target/debug/deps");
-    let binary = debug_directory.join("demiurge");
-    assert!(
-        binary.is_file(),
-        "demiurge binary is required at {}; build the workspace before running this integration test",
-        binary.display()
-    );
-    binary
+        .map(Path::to_path_buf);
+
+    while let Some(candidate_directory) = directory {
+        let binary = candidate_directory.join("demiurge");
+        if binary.is_file() {
+            return binary;
+        }
+        directory = candidate_directory.parent().map(Path::to_path_buf);
+    }
+
+    panic!("demiurge binary should exist in an ancestor target directory");
 }
 
 fn signed_webhook_body() -> String {
