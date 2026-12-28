@@ -9,4 +9,5 @@ path = "src/lib.rs"
 
 [dependencies]
 aggregates = { path = "../../domain/aggregates" }
+thiserror = "2"
 value-objects = { path = "../../domain/value-objects" }

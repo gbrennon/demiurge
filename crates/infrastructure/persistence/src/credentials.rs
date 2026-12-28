@@ -19,6 +19,7 @@ pub struct EncryptedCredentialStore {
 }
 
 impl EncryptedCredentialStore {
+    /// Opens the encrypted SQLite store and applies all pending migrations.
     pub fn open<P: AsRef<Path>>(path: P, key: &str) -> Result<Self, CredentialError> {
         let cipher = SqliteCipher::new(key)?;
         let database_path = path
@@ -37,6 +38,9 @@ impl EncryptedCredentialStore {
         })
     }
 
+    /// Stores a credential, treating an empty repository scope as global.
+    ///
+    /// Callers should provide non-empty provider and credential values.
     pub fn store(
         &self,
         provider_name: &str,
@@ -88,6 +92,9 @@ impl EncryptedCredentialStore {
             .map_err(CredentialError::Database)
     }
 
+    /// Reads the repository-scoped credential, falling back to the global value.
+    ///
+    /// Returns `None` when no credential exists for either scope.
     pub fn get(
         &self,
         provider_name: &str,
@@ -149,6 +156,7 @@ pub struct CredentialStorePortAdapter {
 }
 
 impl CredentialStorePortAdapter {
+    /// Creates the domain-typed outbound adapter over an encrypted credential store.
     pub fn new(store: Arc<EncryptedCredentialStore>) -> Self {
         Self { store }
     }
@@ -217,8 +225,9 @@ impl CredentialStorePort for CredentialStorePortAdapter {
             .get(provider.as_str(), repository.map(RepositoryPath::as_str))
             .map_err(map_credential_error)?
             .map(|credential| {
-                NonEmptyText::new(credential)
-                    .map_err(|error| CredentialStoreError::Invalid(format!("{error:?}")))
+                NonEmptyText::new(credential).map_err(|_| {
+                    CredentialStoreError::Invalid("stored credential must not be empty".to_owned())
+                })
             })
             .transpose()
     }

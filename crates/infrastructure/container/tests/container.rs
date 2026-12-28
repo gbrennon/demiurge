@@ -153,8 +153,9 @@ endpoint = "https://git.example.test"
 
         let container = Container::from_settings_path(write_settings(&settings_directory))
             .expect("container construction");
+        let credential_service = container.provide_store_credential_port();
         let response = execute_store_credential(
-            container.provide_store_credential_port().as_ref(),
+            &credential_service,
             "forgejo".to_owned(),
             None,
             "secret".to_owned(),

@@ -8,6 +8,7 @@ mod tests {
 
     use composition::{Application, CompositionError, ConfigArgs};
     use container::ContainerError;
+    use persistence::EncryptedCredentialStore;
     #[cfg(unix)]
     use std::os::unix::ffi::OsStringExt;
     use tempfile::TempDir;
@@ -36,7 +37,6 @@ mod tests {
 
             guard
         }
-
         fn without_encryption_key(xdg_config_home: &Path) -> Self {
             let guard = Self {
                 xdg_config_home: env::var_os("XDG_CONFIG_HOME"),
@@ -264,7 +264,7 @@ mod tests {
     }
 
     #[test]
-    fn store_credential_dispatches_through_container_service() {
+    fn store_credential_dispatches_and_reads_back_persisted_credential() {
         let _lock = environment_lock().lock().expect("environment lock");
         let settings_directory = TempDir::new().expect("settings directory");
         let xdg_directory = TempDir::new().expect("XDG config directory");
@@ -298,12 +298,21 @@ endpoint = "https://git.example.test"
         .expect("store-credential arguments should parse");
 
         application.run().expect("store-credential should succeed");
-        assert!(
-            xdg_directory
-                .path()
-                .join("demiurge")
-                .join("credentials.sqlite3")
-                .exists()
+
+        let db_path = xdg_directory
+            .path()
+            .join("demiurge")
+            .join("credentials.sqlite3");
+        let store = EncryptedCredentialStore::open(&db_path, "composition-test-key")
+            .expect("credential store should be openable");
+        // Read back through persistence to prove the full composition path stored the value.
+        let retrieved = store
+            .get("forgejo", Some("acme/demo"))
+            .expect("credential read")
+            .expect("stored credential should be present");
+        assert_eq!(
+            retrieved, "secret",
+            "stored credential must round-trip through the composition root"
         );
     }
 

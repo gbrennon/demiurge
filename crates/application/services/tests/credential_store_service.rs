@@ -37,7 +37,7 @@ impl CredentialStorePort for FakeStore {
 }
 
 #[test]
-fn delegates_and_preserves_verification_result() {
+fn delegates_and_preserves_negative_verification_result() {
     let calls = Arc::new(Mutex::new(Vec::new()));
     let service = CredentialStoreService::new(Arc::new(FakeStore {
         result: Ok(CredentialStoreResult::new(false)),
@@ -53,6 +53,33 @@ fn delegates_and_preserves_verification_result() {
         .expect("credential storage succeeds");
 
     assert!(!response.is_verified());
+    assert_eq!(
+        calls.lock().expect("calls lock").as_slice(),
+        [(
+            "forgejo".to_owned(),
+            Some("acme/demo".to_owned()),
+            "token".to_owned()
+        )]
+    );
+}
+
+#[test]
+fn delegates_and_preserves_positive_verification_result() {
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let service = CredentialStoreService::new(Arc::new(FakeStore {
+        result: Ok(CredentialStoreResult::new(true)),
+        calls: Arc::clone(&calls),
+    }));
+
+    let response = service
+        .execute(StoreCredentialRequest::new(
+            "forgejo".to_owned(),
+            Some("acme/demo".to_owned()),
+            "token".to_owned(),
+        ))
+        .expect("credential storage succeeds");
+
+    assert!(response.is_verified());
     assert_eq!(
         calls.lock().expect("calls lock").as_slice(),
         [(
@@ -83,5 +110,62 @@ fn maps_outbound_failure_to_workflow_error() {
     assert_eq!(
         error,
         ReviewApplicationError::Workflow("database unavailable".to_owned())
+    );
+}
+
+#[test]
+fn whitespace_repository_is_normalized_to_global_scope() {
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let service = CredentialStoreService::new(Arc::new(FakeStore {
+        result: Ok(CredentialStoreResult::new(true)),
+        calls: Arc::clone(&calls),
+    }));
+
+    service
+        .execute(StoreCredentialRequest::new(
+            "forgejo".to_owned(),
+            Some("   ".to_owned()),
+            "token".to_owned(),
+        ))
+        .expect("whitespace repository is accepted as global scope");
+
+    assert_eq!(
+        calls.lock().expect("calls lock").as_slice(),
+        [("forgejo".to_owned(), None, "token".to_owned())]
+    );
+}
+
+#[test]
+fn repeated_store_requests_are_forwarded_independently() {
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let service = CredentialStoreService::new(Arc::new(FakeStore {
+        result: Ok(CredentialStoreResult::new(true)),
+        calls: Arc::clone(&calls),
+    }));
+
+    for token in ["first", "replacement"] {
+        service
+            .execute(StoreCredentialRequest::new(
+                "forgejo".to_owned(),
+                Some("acme/demo".to_owned()),
+                token.to_owned(),
+            ))
+            .expect("repeated credential storage succeeds");
+    }
+
+    assert_eq!(
+        calls.lock().expect("calls lock").as_slice(),
+        [
+            (
+                "forgejo".to_owned(),
+                Some("acme/demo".to_owned()),
+                "first".to_owned()
+            ),
+            (
+                "forgejo".to_owned(),
+                Some("acme/demo".to_owned()),
+                "replacement".to_owned()
+            ),
+        ]
     );
 }
