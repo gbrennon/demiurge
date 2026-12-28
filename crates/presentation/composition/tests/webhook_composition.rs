@@ -125,16 +125,12 @@ name = "{REPOSITORY}"
 }
 
 fn daemon_binary() -> PathBuf {
-    let workspace_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let target_directory = std::env::var_os("CARGO_TARGET_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| workspace_root.join("target"));
-    let target_directory = if target_directory.is_absolute() {
-        target_directory
-    } else {
-        workspace_root.join(target_directory)
-    };
-    let binary = target_directory.join("debug").join("demiurge");
+    let test_binary = std::env::current_exe().expect("test executable path");
+    let debug_directory = test_binary
+        .parent()
+        .and_then(Path::parent)
+        .expect("test executable should be under target/debug/deps");
+    let binary = debug_directory.join("demiurge");
     assert!(
         binary.is_file(),
         "demiurge binary is required at {}; build the workspace before running this integration test",
