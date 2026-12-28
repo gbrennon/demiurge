@@ -142,6 +142,72 @@ mod tests {
     }
 
     #[test]
+    fn rejects_unsigned_unsupported_event_before_acknowledging() {
+        let port = Arc::new(RecordingWebhookPort::new());
+        let (port_number, _server) = start_server(Arc::clone(&port));
+        let request = format!(
+            "POST /hooks/forgejo HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: {}\r\nX-Gitea-Event: push\r\nX-Gitea-Delivery: delivery-unsigned\r\n\r\n{}",
+            valid_body("opened").len(),
+            valid_body("opened"),
+        );
+
+        let response = send_request(port_number, request);
+
+        assert!(response.starts_with("HTTP/1.1 401"));
+        assert!(port.requests.lock().expect("request lock").is_empty());
+    }
+
+    #[test]
+    fn rejects_uppercase_hex_signature() {
+        let port = Arc::new(RecordingWebhookPort::new());
+        let (port_number, _server) = start_server(Arc::clone(&port));
+        let request = signed_request(
+            "/hooks/forgejo",
+            valid_body("opened"),
+            "pull_request",
+            "POST",
+        );
+        let uppercase = request
+            .lines()
+            .find(|line| line.starts_with("X-Gitea-Signature: "))
+            .expect("signature header")
+            .to_ascii_uppercase();
+        let request = request.replacen(
+            request
+                .lines()
+                .find(|line| line.starts_with("X-Gitea-Signature: "))
+                .expect("signature header"),
+            &uppercase,
+            1,
+        );
+
+        let response = send_request(port_number, request);
+
+        assert!(response.starts_with("HTTP/1.1 401"));
+        assert!(port.requests.lock().expect("request lock").is_empty());
+    }
+
+    #[test]
+    fn accepts_forgejo_header_aliases() {
+        let port = Arc::new(RecordingWebhookPort::new());
+        let (port_number, _server) = start_server(Arc::clone(&port));
+        let request = signed_request(
+            "/hooks/forgejo",
+            valid_body("opened"),
+            "pull_request",
+            "POST",
+        )
+        .replace("X-Gitea-Event:", "X-Forgejo-Event:")
+        .replace("X-Gitea-Delivery:", "X-Forgejo-Delivery:")
+        .replace("X-Gitea-Signature:", "X-Forgejo-Signature:");
+
+        let response = send_request(port_number, request);
+
+        assert!(response.starts_with("HTTP/1.1 200"));
+        assert_eq!(port.requests.lock().expect("request lock").len(), 1);
+    }
+
+    #[test]
     fn rejects_malformed_payload() {
         let port = Arc::new(RecordingWebhookPort::new());
         let (port_number, _server) = start_server(Arc::clone(&port));
