@@ -31,6 +31,9 @@ mod tests {
 
     #[test]
     fn rejects_an_empty_repository_identity() {
-        assert_eq!(Repository::new("  "), Err(DomainError::EmptyText(EmptyText)));
+        assert_eq!(
+            Repository::new("  "),
+            Err(DomainError::EmptyText(EmptyText))
+        );
     }
 }
