@@ -6,9 +6,9 @@ pub struct Repository(String);
 impl Repository {
     pub fn new(value: impl Into<String>) -> Result<Self, DomainError> {
         let value = value.into();
-        match value.trim().is_empty() {
-            true => Err(DomainError::EmptyText(EmptyText)),
-            false => Ok(Self(value)),
+        match value.trim() {
+            "" => Err(DomainError::EmptyText(EmptyText)),
+            value => Ok(Self(value.to_owned())),
         }
     }
 
@@ -35,5 +35,12 @@ mod tests {
             Repository::new("  "),
             Err(DomainError::EmptyText(EmptyText))
         );
+    }
+
+    #[test]
+    fn trims_repository_identity() {
+        let repository = Repository::new("  acme/demo  ").expect("repository should be valid");
+
+        assert_eq!(repository.as_str(), "acme/demo");
     }
 }
