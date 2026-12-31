@@ -23,7 +23,9 @@ impl PullRequestSnapshot {
 #[cfg(test)]
 mod tests {
     use super::PullRequestSnapshot;
-    use crate::{BranchName, CommitSha, NonEmptyText, PullRequestId, PullRequestTarget, Repository};
+    use crate::{
+        BranchName, CommitSha, NonEmptyText, PullRequestId, PullRequestTarget, Repository,
+    };
 
     fn target() -> PullRequestTarget {
         PullRequestTarget::new(

@@ -19,6 +19,9 @@ mod tests {
     fn preserves_exact_diff_text() {
         let diff = ReviewDiff::new("diff --git a/README.md b/README.md\n+updated\n");
 
-        assert_eq!(diff.as_str(), "diff --git a/README.md b/README.md\n+updated\n");
+        assert_eq!(
+            diff.as_str(),
+            "diff --git a/README.md b/README.md\n+updated\n"
+        );
     }
 }
