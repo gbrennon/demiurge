@@ -6,9 +6,11 @@ pub struct PullRequestId(String);
 impl PullRequestId {
     pub fn new(value: impl Into<String>) -> Result<Self, DomainError> {
         let value = value.into();
-        match value.trim().is_empty() {
-            true => Err(DomainError::InvalidIdentifier(InvalidIdentifier)),
-            false => Ok(Self(value)),
+        let trimmed = value.trim();
+        if trimmed.is_empty() {
+            Err(DomainError::InvalidIdentifier(InvalidIdentifier))
+        } else {
+            Ok(Self(trimmed.to_owned()))
         }
     }
 
@@ -35,5 +37,12 @@ mod tests {
             PullRequestId::new(" "),
             Err(DomainError::InvalidIdentifier(InvalidIdentifier))
         );
+    }
+
+    #[test]
+    fn trims_pull_request_identifier() {
+        let id = PullRequestId::new("  42  ").expect("PR id should be valid");
+
+        assert_eq!(id.as_str(), "42");
     }
 }
