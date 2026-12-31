@@ -6,9 +6,11 @@ pub struct PullRequestId(String);
 impl PullRequestId {
     pub fn new(value: impl Into<String>) -> Result<Self, DomainError> {
         let value = value.into();
-        match value.trim() {
-            "" => Err(DomainError::InvalidIdentifier(InvalidIdentifier)),
-            value => Ok(Self(value.to_owned())),
+        let trimmed = value.trim();
+        if trimmed.is_empty() {
+            Err(DomainError::InvalidIdentifier(InvalidIdentifier))
+        } else {
+            Ok(Self(trimmed.to_owned()))
         }
     }
 

@@ -1,14 +1,16 @@
 use errors::{DomainError, InvalidBranchName};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct BranchName(String);
 
 impl BranchName {
     pub fn new(value: impl Into<String>) -> Result<Self, DomainError> {
         let value = value.into();
-        match value.trim() {
-            "" => Err(DomainError::InvalidBranchName(InvalidBranchName)),
-            value => Ok(Self(value.to_owned())),
+        let trimmed = value.trim();
+        if trimmed.is_empty() {
+            Err(DomainError::InvalidBranchName(InvalidBranchName))
+        } else {
+            Ok(Self(trimmed.to_owned()))
         }
     }
 
