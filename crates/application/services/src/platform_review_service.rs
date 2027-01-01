@@ -20,6 +20,7 @@ impl PlatformReviewService {
     }
 
     pub fn release_review_worktree(
+        &self,
         port: &dyn ReleaseReviewWorktreePort,
         worktree_id: &WorktreeId,
     ) -> Result<ReleaseReviewWorktreeResponse, VcsError> {
