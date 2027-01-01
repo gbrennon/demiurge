@@ -2,9 +2,8 @@ use ports_inbound::{
     PlatformReviewPort, PlatformReviewRequest, PlatformReviewResponse, ReviewApplicationError,
     ReviewPullRequest,
 };
-use ports_outbound::{CommandMessage, CommandSender, ReleaseReviewWorktreePort, VcsError};
+use ports_outbound::{CommandMessage, CommandSender};
 use std::sync::mpsc::Receiver;
-use value_objects::{ReleaseReviewWorktreeResponse, WorktreeId};
 
 pub struct PlatformReviewService {
     commands: Box<dyn CommandSender>,
@@ -19,13 +18,6 @@ impl PlatformReviewService {
         Self { commands, results }
     }
 
-    pub fn release_review_worktree(
-        &self,
-        port: &dyn ReleaseReviewWorktreePort,
-        worktree_id: &WorktreeId,
-    ) -> Result<ReleaseReviewWorktreeResponse, VcsError> {
-        port.execute(worktree_id)
-    }
 }
 
 impl PlatformReviewPort for PlatformReviewService {

@@ -4,7 +4,7 @@ use std::process::Output;
 
 use ports_outbound::{ReleaseReviewWorktreePort, RepositoryError, RepositoryPort, VcsError};
 use value_objects::{
-    NonEmptyText, ReleaseReviewWorktreeResponse, RepositoryOperationResult, RepositoryPath,
+    NonEmptyText, RemoveReviewWorktreeResponse, RepositoryOperationResult, RepositoryPath,
     RevisionId, WorktreeId,
 };
 
@@ -123,7 +123,7 @@ impl ReleaseReviewWorktreePort for GitVcs {
     fn execute(&self, worktree_id: &WorktreeId) -> Result<ReleaseReviewWorktreeResponse, VcsError> {
         let (repository_root, worktree_path) = self.worktree_path(worktree_id)?;
         if !worktree_path.exists() {
-            return Ok(ReleaseReviewWorktreeResponse::new());
+            return Ok(RemoveReviewWorktreeResponse::new());
         }
 
         let output = self
@@ -139,7 +139,7 @@ impl ReleaseReviewWorktreePort for GitVcs {
             .map_err(|error| VcsError::Unavailable(format!("{error:?}")))?;
 
         if output.status.success() {
-            Ok(ReleaseReviewWorktreeResponse::new())
+            Ok(RemoveReviewWorktreeResponse::new())
         } else {
             Err(VcsError::Provider(format!(
                 "git worktree remove failed with exit code {:?}: {}",
@@ -175,7 +175,7 @@ mod tests {
     use std::path::Path;
     use std::process::Command;
 
-    use ports_outbound::{ReleaseReviewWorktreePort, VcsError};
+    use ports_outbound::{ReviewRepositoryPort, VcsError};
     use tempfile::TempDir;
     use value_objects::{RepositoryPath, WorktreeId};
 
@@ -238,26 +238,26 @@ mod tests {
             RepositoryPath::new(repository.path().to_string_lossy()).expect("path should be valid"),
         );
 
-        ReleaseReviewWorktreePort::execute(&vcs, &worktree_id())
-            .expect("existing worktree should be released");
+        ReviewRepositoryPort::remove_review_worktree(&vcs, &worktree_id())
+            .expect("existing worktree should be removed");
 
         assert!(!worktree.exists());
     }
 
     #[test]
-    fn releasing_a_missing_worktree_is_idempotent() {
+    fn removing_a_missing_worktree_is_idempotent() {
         let repository = repository();
         let vcs = GitVcs::with_repository_root(
             GitCommandExecutor::new(),
             RepositoryPath::new(repository.path().to_string_lossy()).expect("path should be valid"),
         );
 
-        ReleaseReviewWorktreePort::execute(&vcs, &worktree_id())
-            .expect("missing worktree should be treated as already released");
+        ReviewRepositoryPort::remove_review_worktree(&vcs, &worktree_id())
+            .expect("missing worktree should be treated as already removed");
     }
 
     #[test]
-    fn reports_release_failure_when_repository_is_not_a_git_checkout() {
+    fn reports_remove_failure_when_repository_is_not_a_git_checkout() {
         let repository = tempfile::tempdir().expect("temporary directory should be created");
         let worktree = repository
             .path()
@@ -270,8 +270,8 @@ mod tests {
             RepositoryPath::new(repository.path().to_string_lossy()).expect("path should be valid"),
         );
 
-        let error = ReleaseReviewWorktreePort::execute(&vcs, &worktree_id())
-            .expect_err("non-repository release should fail");
+        let error = ReviewRepositoryPort::remove_review_worktree(&vcs, &worktree_id())
+            .expect_err("non-repository removal should fail");
 
         assert!(matches!(error, VcsError::Provider(_)));
     }
