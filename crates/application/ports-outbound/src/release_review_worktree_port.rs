@@ -1,4 +1,4 @@
-use value_objects::{PullRequestTarget, ReleaseReviewWorktreeResponse};
+use value_objects::{ReleaseReviewWorktreeResponse, WorktreeId};
 
 use crate::VcsError;
 
@@ -8,8 +8,5 @@ use crate::VcsError;
 /// follow-up worktree lifecycle task, while this contract remains independently
 /// usable by the application layer.
 pub trait ReleaseReviewWorktreePort {
-    fn close_review_worktree(
-        &self,
-        target: &PullRequestTarget,
-    ) -> Result<ReleaseReviewWorktreeResponse, VcsError>;
+    fn execute(&self, worktree_id: &WorktreeId) -> Result<ReleaseReviewWorktreeResponse, VcsError>;
 }
