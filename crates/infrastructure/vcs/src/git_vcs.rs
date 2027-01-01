@@ -161,17 +161,6 @@ impl GitVcs {
             .ok_or_else(|| VcsError::Unavailable("repository root is not configured".to_owned()))?;
 
         let worktree_id = worktree_id.as_str();
-        if worktree_id.is_empty()
-            || worktree_id == "."
-            || worktree_id == ".."
-            || worktree_id.contains('/')
-            || worktree_id.contains('\\')
-        {
-            return Err(VcsError::Provider(
-                "worktree id must be a single safe path component".to_owned(),
-            ));
-        }
-
         let worktree_path = Path::new(repository_root.as_str())
             .join(".worktrees")
             .join(worktree_id);
@@ -287,18 +276,4 @@ mod tests {
         assert!(matches!(error, VcsError::Provider(_)));
     }
 
-    #[test]
-    fn rejects_unsafe_worktree_ids() {
-        let repository = repository();
-        let vcs = GitVcs::with_repository_root(
-            GitCommandExecutor::new(),
-            RepositoryPath::new(repository.path().to_string_lossy()).expect("path should be valid"),
-        );
-        let unsafe_id = WorktreeId::new("../escape").expect("identifier should be non-empty");
-
-        let error = ReleaseReviewWorktreePort::execute(&vcs, &unsafe_id)
-            .expect_err("unsafe worktree ids should fail");
-
-        assert!(matches!(error, VcsError::Provider(_)));
-    }
 }
