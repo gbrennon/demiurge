@@ -18,6 +18,13 @@ impl PlatformReviewService {
     ) -> Self {
         Self { commands, results }
     }
+
+    pub fn release_review_worktree(
+        port: &dyn ReleaseReviewWorktreePort,
+        target: &PullRequestTarget,
+    ) -> Result<ReleaseReviewWorktreeResponse, VcsError> {
+        port.close_review_worktree(target)
+    }
 }
 
 impl PlatformReviewPort for PlatformReviewService {
@@ -37,11 +44,4 @@ impl PlatformReviewPort for PlatformReviewService {
             .map(PlatformReviewResponse::new)
             .map_err(ReviewApplicationError::Workflow)
     }
-}
-
-pub fn release_review_worktree(
-    port: &dyn ReleaseReviewWorktreePort,
-    target: &PullRequestTarget,
-) -> Result<ReleaseReviewWorktreeResponse, VcsError> {
-    port.close_review_worktree(target)
 }

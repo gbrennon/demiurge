@@ -185,3 +185,123 @@ fn sanitize_path_component(value: &str) -> String {
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::Path;
+    use std::process::Command;
+
+    use ports_outbound::{ReleaseReviewWorktreePort, VcsError};
+    use tempfile::TempDir;
+    use value_objects::{
+        BranchName, CommitSha, PullRequestId, PullRequestTarget, Repository, RepositoryPath,
+    };
+
+    use super::{GitCommandExecutor, GitVcs};
+
+    fn target() -> PullRequestTarget {
+        PullRequestTarget::new(
+            Repository::new("acme/demo").expect("repository should be valid"),
+            PullRequestId::new("42").expect("PR id should be valid"),
+            BranchName::new("main").expect("base branch should be valid"),
+            BranchName::new("feature/review").expect("head branch should be valid"),
+            [
+                CommitSha::new("abc123").expect("base SHA should be valid"),
+                CommitSha::new("def456").expect("head SHA should be valid"),
+            ],
+        )
+    }
+
+    fn git(repository: &Path, args: &[&str]) {
+        let output = Command::new("git")
+            .args(args)
+            .current_dir(repository)
+            .output()
+            .expect("git should execute");
+
+        assert!(
+            output.status.success(),
+            "git command failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+
+    fn repository() -> TempDir {
+        let repository = tempfile::tempdir().expect("temporary repository should be created");
+        git(repository.path(), &["init", "--quiet"]);
+        git(
+            repository.path(),
+            &["config", "user.email", "test@example.com"],
+        );
+        git(repository.path(), &["config", "user.name", "Test User"]);
+        fs::write(repository.path().join("README.md"), "review").expect("file should be written");
+        git(repository.path(), &["add", "README.md"]);
+        git(repository.path(), &["commit", "--quiet", "-m", "initial"]);
+        repository
+    }
+
+    #[test]
+    fn removes_an_existing_review_worktree() {
+        let repository = repository();
+        let worktree = repository
+            .path()
+            .join(".worktrees")
+            .join("review-acme_demo-42");
+        fs::create_dir_all(worktree.parent().expect("worktree parent should exist"))
+            .expect("worktree directory should be created");
+        git(
+            repository.path(),
+            &[
+                "worktree",
+                "add",
+                "--detach",
+                worktree.to_str().expect("worktree path should be UTF-8"),
+                "HEAD",
+            ],
+        );
+
+        let vcs = GitVcs::with_repository_root(
+            GitCommandExecutor::new(),
+            RepositoryPath::new(repository.path().to_string_lossy()).expect("path should be valid"),
+        );
+
+        vcs.close_review_worktree(&target())
+            .expect("existing worktree should be released");
+
+        assert!(!worktree.exists());
+    }
+
+    #[test]
+    fn releasing_a_missing_worktree_is_idempotent() {
+        let repository = repository();
+        let vcs = GitVcs::with_repository_root(
+            GitCommandExecutor::new(),
+            RepositoryPath::new(repository.path().to_string_lossy()).expect("path should be valid"),
+        );
+
+        vcs.close_review_worktree(&target())
+            .expect("missing worktree should be treated as already released");
+    }
+
+    #[test]
+    fn reports_release_failure_when_repository_is_not_a_git_checkout() {
+        let repository = tempfile::tempdir().expect("temporary directory should be created");
+        let worktree = repository
+            .path()
+            .join(".worktrees")
+            .join("review-acme_demo-42");
+        fs::create_dir_all(&worktree).expect("worktree directory should be created");
+
+        let vcs = GitVcs::with_repository_root(
+            GitCommandExecutor::new(),
+            RepositoryPath::new(repository.path().to_string_lossy()).expect("path should be valid"),
+        );
+
+        let error = vcs
+            .close_review_worktree(&target())
+            .expect_err("non-repository release should fail");
+
+        assert!(matches!(error, VcsError::Provider(_)));
+    }
+}
