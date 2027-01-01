@@ -275,5 +275,4 @@ mod tests {
 
         assert!(matches!(error, VcsError::Provider(_)));
     }
-
 }
