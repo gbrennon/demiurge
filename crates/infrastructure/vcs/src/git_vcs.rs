@@ -2,7 +2,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
-use ports_outbound::{ReleaseReviewWorktreePort, RepositoryError, RepositoryPort, VcsError};
+use ports_outbound::{RepositoryError, RepositoryPort, ReviewRepositoryPort, VcsError};
 use value_objects::{
     NonEmptyText, RemoveReviewWorktreeResponse, RepositoryOperationResult, RepositoryPath,
     RevisionId, WorktreeId,
@@ -119,8 +119,11 @@ impl RepositoryPort for GitVcs {
     }
 }
 
-impl ReleaseReviewWorktreePort for GitVcs {
-    fn execute(&self, worktree_id: &WorktreeId) -> Result<ReleaseReviewWorktreeResponse, VcsError> {
+impl ReviewRepositoryPort for GitVcs {
+    fn remove_review_worktree(
+        &self,
+        worktree_id: &WorktreeId,
+    ) -> Result<RemoveReviewWorktreeResponse, VcsError> {
         let (repository_root, worktree_path) = self.worktree_path(worktree_id)?;
         if !worktree_path.exists() {
             return Ok(RemoveReviewWorktreeResponse::new());

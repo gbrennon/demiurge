@@ -17,7 +17,6 @@ impl PlatformReviewService {
     ) -> Self {
         Self { commands, results }
     }
-
 }
 
 impl PlatformReviewPort for PlatformReviewService {
