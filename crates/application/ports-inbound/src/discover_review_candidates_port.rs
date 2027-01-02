@@ -1,4 +1,5 @@
-use dtos::{DiscoverReviewCandidatesRequest, DiscoverReviewCandidatesResponse};
+use request_dtos::DiscoverReviewCandidatesRequest;
+use response_dtos::DiscoverReviewCandidatesResponse;
 
 use crate::errors::ReviewApplicationError;
 
