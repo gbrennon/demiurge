@@ -3,13 +3,13 @@ name = "services"
 
 [dependencies]
 # ruleid: rust-related-dto-dependency-only-at-inbound-boundary-manifests
-review_dtos = { package = "dtos", path = "../dtos" }
+review_dtos = { package = "request-dtos", path = "../request-dtos" }
 # ruleid: rust-related-dto-dependency-only-at-inbound-boundary-manifests
-"dtos" = { path = "../dtos" }
+"request-dtos" = { path = "../request-dtos" }
 # ruleid: rust-related-dto-dependency-only-at-inbound-boundary-manifests
-"review-dtos" = { package = "dtos", path = "../dtos" }
+"review-dtos" = { package = "request-dtos", path = "../request-dtos" }
 
 # ruleid: rust-related-dto-dependency-only-at-inbound-boundary-manifests
 [dependencies.table_dtos]
-package = "dtos"
-path = "../dtos"
+package = "request-dtos"
+path = "../request-dtos"
