@@ -42,10 +42,7 @@ Normal execution reads `.config/demiurge/config.toml` unless `--config PATH` sel
 
 ## License
 
-Demiurge is licensed under either of the following, at your option:
-
-- [MIT License](LICENSE-MIT)
-- [Apache License, Version 2.0](LICENSE-APACHE)
+Demiurge is licensed under the [MIT License](LICENSE-MIT).
 
 ## Testing
 
