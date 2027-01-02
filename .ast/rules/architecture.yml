@@ -382,11 +382,7 @@ rules:
         - "/crates/application/request-dtos/src/lib.rs"
         - "/crates/application/request-dtos/src/*_request.rs"
     patterns:
-      - pattern-either:
-          - pattern: |
-              struct $NAME { ... }
-          - pattern: |
-              pub struct $NAME { ... }
+      - pattern-regex: '(?m)^[ \t]*(?:pub(?:\([^)]*\))?[ \t]+)?(?:struct|enum)\s+[A-Za-z_]\w*'
 
   - id: rust-related-response-dto-files-must-use-response-suffix
     languages:
@@ -409,11 +405,7 @@ rules:
         - "/crates/application/response-dtos/src/lib.rs"
         - "/crates/application/response-dtos/src/*_response.rs"
     patterns:
-      - pattern-either:
-          - pattern: |
-              struct $NAME { ... }
-          - pattern: |
-              pub struct $NAME { ... }
+      - pattern-regex: '(?m)^[ \t]*(?:pub(?:\([^)]*\))?[ \t]+)?(?:struct|enum)\s+[A-Za-z_]\w*'
 
   - id: rust-related-dto-fields-must-use-primitives
     languages:
