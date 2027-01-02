@@ -12,7 +12,8 @@ The workspace contains four crates in each architectural layer plus the thin roo
 | Domain | `crates/domain/value-objects` | `value-objects` | Validated business values and provider/VCS exchange wrappers |
 | Domain | `crates/domain/entities` | `entities` | Domain entities, including `GitPullRequest` |
 | Domain | `crates/domain/aggregates` | `aggregates` | Aggregate roots and lifecycle behavior |
-| Application | `crates/application/dtos` | `dtos` | Inbound request/response DTOs |
+| Application | `crates/application/request-dtos` | `request-dtos` | Inbound request DTOs |
+| Application | `crates/application/response-dtos` | `response-dtos` | Inbound response DTOs |
 | Application | `crates/application/ports-inbound` | `ports-inbound` | Inbound contracts and primitive adapter |
 | Application | `crates/application/ports-outbound` | `ports-outbound` | Domain-facing external capability contracts |
 | Application | `crates/application/services` | `services` | `ReviewService` use-case coordination |
