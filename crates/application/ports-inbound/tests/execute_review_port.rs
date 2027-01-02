@@ -1,5 +1,6 @@
-use dtos::{ExecuteReviewRequest, ExecuteReviewResponse};
 use ports_inbound::{ExecuteReviewPort, ReviewApplicationError};
+use request_dtos::ExecuteReviewRequest;
+use response_dtos::ExecuteReviewResponse;
 
 struct Executor;
 
