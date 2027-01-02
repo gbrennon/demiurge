@@ -19,7 +19,8 @@ def dto_types() -> set[str]:
     pattern = re.compile(r"\bpub\s+struct\s+([A-Za-z_][A-Za-z0-9_]*)\b")
     return {
         match.group(1)
-        for source in rust_files(APPLICATION / "dtos" / "src")
+        for dto_root in ("request-dtos", "response-dtos")
+        for source in rust_files(APPLICATION / dto_root / "src")
         for match in pattern.finditer(source.read_text())
     }
 
