@@ -1,4 +1,5 @@
-use dtos::{ExecuteReviewRequest, ExecuteReviewResponse};
+use request_dtos::ExecuteReviewRequest;
+use response_dtos::ExecuteReviewResponse;
 
 use crate::errors::ReviewApplicationError;
 
