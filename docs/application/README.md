@@ -4,7 +4,8 @@ The application layer owns boundary contracts and use-case coordination. It depe
 
 ## DTOs
 
-`crates/application/dtos` declares four request/response pairs:
+`crates/application/request-dtos` owns inbound request DTOs, while
+`crates/application/response-dtos` owns the corresponding response DTOs:
 
 - `DiscoverReviewCandidatesRequest` / `DiscoverReviewCandidatesResponse`
 - `PlanReviewRequest` / `PlanReviewResponse`
