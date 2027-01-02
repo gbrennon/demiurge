@@ -1,4 +1,5 @@
-use dtos::{PlanReviewRequest, PlanReviewResponse};
+use request_dtos::PlanReviewRequest;
+use response_dtos::PlanReviewResponse;
 
 use crate::errors::ReviewApplicationError;
 
