@@ -1,5 +1,6 @@
-use dtos::{DiscoverReviewCandidatesRequest, DiscoverReviewCandidatesResponse};
 use ports_inbound::{DiscoverReviewCandidatesPort, ReviewApplicationError};
+use request_dtos::DiscoverReviewCandidatesRequest;
+use response_dtos::DiscoverReviewCandidatesResponse;
 
 struct Discovery;
 
