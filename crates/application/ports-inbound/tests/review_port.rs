@@ -1,5 +1,6 @@
-use dtos::{ReviewRequest, ReviewResponse};
 use ports_inbound::{ReviewApplicationError, ReviewPort};
+use request_dtos::ReviewRequest;
+use response_dtos::ReviewResponse;
 
 struct EchoReview;
 
