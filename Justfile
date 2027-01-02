@@ -47,7 +47,7 @@ lint-workflows:
     ./scripts/check_workflows.sh
 # Run architecture and dependency rules with Semgrep.
 semgrep:
-    ./scripts/check_semgrep.sh
+    ./scripts/check_ast_rules.sh
 
 # Install the Rust components and coverage tool used by CI.
 tools:
