@@ -361,6 +361,60 @@ rules:
                   metavariable: $RESPONSE
                   regex: '^(?![A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)*Response$).+'
 
+  - id: rust-related-request-dto-files-must-use-request-suffix
+    languages:
+      - rust
+    message: "Request DTO source files must end with `_request.rs`."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: HIGH
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Request DTO filenames make the request/response boundary explicit in the source tree.
+      references:
+        - https://doc.rust-lang.org/reference/items/modules.html
+    paths:
+      include:
+        - "/crates/application/request-dtos/src/*.rs"
+      exclude:
+        - "/crates/application/request-dtos/src/lib.rs"
+        - "/crates/application/request-dtos/src/*_request.rs"
+    patterns:
+      - pattern-either:
+          - pattern: |
+              struct $NAME { ... }
+          - pattern: |
+              pub struct $NAME { ... }
+
+  - id: rust-related-response-dto-files-must-use-response-suffix
+    languages:
+      - rust
+    message: "Response DTO source files must end with `_response.rs`."
+    severity: ERROR
+    metadata:
+      category: architecture
+      technology: [rust]
+      confidence: HIGH
+      scope: conventional-hexagonal
+      policy: opt-in
+      rationale: Response DTO filenames make the request/response boundary explicit in the source tree.
+      references:
+        - https://doc.rust-lang.org/reference/items/modules.html
+    paths:
+      include:
+        - "/crates/application/response-dtos/src/*.rs"
+      exclude:
+        - "/crates/application/response-dtos/src/lib.rs"
+        - "/crates/application/response-dtos/src/*_response.rs"
+    patterns:
+      - pattern-either:
+          - pattern: |
+              struct $NAME { ... }
+          - pattern: |
+              pub struct $NAME { ... }
+
   - id: rust-related-dto-fields-must-use-primitives
     languages:
       - rust
