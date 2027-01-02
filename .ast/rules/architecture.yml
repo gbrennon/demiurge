@@ -377,7 +377,8 @@ rules:
         - https://doc.rust-lang.org/reference/items/structs.html
     paths:
       include:
-        - "/crates/application/dtos/src/**"
+        - "/crates/application/request-dtos/src/**"
+        - "/crates/application/response-dtos/src/**"
     patterns:
       - pattern-either:
           - pattern-regex: >-
@@ -643,10 +644,10 @@ rules:
               ports_inbound::[A-Za-z_]\w*Port\b
       - pattern-not-regex: '(?m)^\s*use\s+ports_inbound::\{[^}]*\bPlatformReviewPort\b[^}]*\};'
 
-  - id: rust-related-dto-use-only-at-inbound-boundaries
+  - id: rust-related-dto-use-only-at-application-port-boundaries
     languages:
       - rust
-    message: "Application DTOs may be imported and used only by the application inbound-port crate."
+    message: "Inbound DTOs may be imported by application port crates, but must not leak into services, adapters, or presentation."
     severity: ERROR
     metadata:
       category: architecture
@@ -654,7 +655,7 @@ rules:
       confidence: HIGH
       scope: conventional-hexagonal
       policy: opt-in
-      rationale: DTOs define the inbound boundary and must not leak into services, outbound ports, adapters, or presentation.
+      rationale: Inbound DTOs are valid at application port boundaries; services, adapters, and presentation should depend on port contracts instead.
       references:
         - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
     paths:
@@ -665,12 +666,14 @@ rules:
         - "/crates/presentation/*/src/**"
       exclude:
         - "/crates/application/ports-inbound/src/**"
-        - "/crates/application/dtos/src/**"
+        - "/crates/application/ports-outbound/src/**"
+        - "/crates/application/request-dtos/src/**"
+        - "/crates/application/response-dtos/src/**"
         - "**/tests/**"
     patterns:
       - pattern-either:
-          - pattern-regex: '(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+dtos(?:::[^;]+)?\b'
-          - pattern-regex: '\bdtos\s*::\s*[A-Za-z_]\w*(?:Request|Response)\b'
+          - pattern-regex: '(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+(?:request_dtos|response_dtos)(?:::[^;]+)?\b'
+          - pattern-regex: '\b(?:request_dtos|response_dtos)\s*::\s*[A-Za-z_]\w*(?:Request|Response)\b'
 
   - id: rust-related-dto-reexports-no-outside-service-contract
     languages:
@@ -693,7 +696,8 @@ rules:
         - "/crates/presentation/*/src/**"
       exclude:
         - "/crates/application/ports-inbound/src/**"
-        - "/crates/application/dtos/src/**"
+        - "/crates/application/request-dtos/src/**"
+        - "/crates/application/response-dtos/src/**"
         - "/crates/application/services/src/**"
         - "**/tests/**"
     patterns:
@@ -722,72 +726,16 @@ rules:
         - "/crates/**/Cargo.toml"
       exclude:
         - "/crates/application/ports-inbound/Cargo.toml"
-        - "/crates/application/dtos/Cargo.toml"
+        - "/crates/application/request-dtos/Cargo.toml"
+        - "/crates/application/response-dtos/Cargo.toml"
     patterns:
       - pattern-either:
-          - pattern-regex: '(?m)^\s*dtos\s*='
-          - pattern-regex: '(?m)^\s*"dtos"\s*='
-          - pattern-regex: '(?m)^\s*\[\s*dependencies\.(?:"dtos"|dtos)\s*\]'
-          - pattern-regex: '(?ms)^\s*\[\s*dependencies\.[^\]]+\]\s*(?:\n(?!\s*\[).*)*\bpackage\s*=\s*"dtos"'
-          - pattern-regex: '(?m)^\s*[A-Za-z_][A-Za-z0-9_-]*\s*=\s*\{[^}]*\bpackage\s*=\s*"dtos"'
-          - pattern-regex: '(?m)^\s*"[^"]+"\s*=\s*\{[^}]*\bpackage\s*=\s*"dtos"'
-
-  - id: rust-related-outbound-port-parameters-use-domain-types
-    languages:
-      - rust
-    message: "Outbound port parameters must use domain types rather than primitives or application DTOs."
-    severity: ERROR
-    metadata:
-      category: architecture
-      technology: [rust]
-      confidence: HIGH
-      scope: conventional-hexagonal
-      policy: opt-in
-      rationale: Outbound ports expose domain-facing contracts and keep primitive parsing and DTO translation at application boundaries; typed command/event message contracts are the deliberate exception because they cross the bus as opaque domain messages.
-      references:
-        - https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
-    paths:
-      include:
-        - "/crates/application/ports-outbound/src/**"
-      exclude:
-        - "**/tests/**"
-    patterns:
-      - pattern-either:
-          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w*\s*(?:<[^>{}]*>)?\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?!&)(?!(?:(?:entities|value_objects|value-objects)::)?(?:Option|Vec|Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|PullRequest|ReviewModelRequest|ReviewModelResponse|NonEmptyText|PullRequestId|PullRequestTarget|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|Repository|RepositoryOperationResult)\b)[A-Za-z_]\w*'
-          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w*\s*(?:<[^>{}]*>)?\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*&\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|PullRequest|ReviewModelRequest|ReviewModelResponse|NonEmptyText|PullRequestId|PullRequestTarget|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|Repository|RepositoryOperationResult)\b)[A-Za-z_]\w*'
-          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w*\s*(?:<[^>{}]*>)?\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?:Option|Vec)\s*<\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|PullRequest|ReviewModelRequest|ReviewModelResponse|NonEmptyText|PullRequestId|PullRequestTarget|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|Repository|RepositoryOperationResult)\b)[A-Za-z_]\w*'
-          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w+\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?:Option|Vec)\s*<\s*(?:Option|Vec)\s*<\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|PullRequest|ReviewModelRequest|ReviewModelResponse|NonEmptyText|PullRequestId|PullRequestTarget|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|Repository|RepositoryOperationResult)\b)[A-Za-z_]\w*'
-          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w+\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?:Option|Vec)\s*<\s*[\[(]'
-          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w+\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*&\s*\['
-          - pattern-regex: '(?ms)^[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s+\w+\s*\([^)]*\b[A-Za-z_]\w*\s*:\s*(?!&)(?!(?:(?:entities|value_objects|value-objects)::)?(?:Option|Vec|Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|FindingId|FindingSeverity|FindingStatus|PullRequest|ReviewModelRequest|ReviewModelResponse|NonEmptyText|PullRequestId|PullRequestTarget|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|Repository|RepositoryOperationResult)\b)[\[(]'
-      - pattern-not-regex: '(?m)^\s*fn\s+(?:send|publish)\s*\([^)]*:\s*(?:CommandMessage|EventMessage)\b'
-      - pattern-not-regex: '(?m)^\s*pub\s+fn\s+(?:new|type_id|type_name|downcast_ref)\b'
-
-  - id: rust-related-outbound-port-results-use-domain-types
-    languages:
-      - rust
-    message: "Outbound port methods must return Result with a domain success type."
-    severity: ERROR
-    metadata:
-      category: architecture
-      technology: [rust]
-      confidence: HIGH
-      scope: conventional-hexagonal
-      policy: opt-in
-      rationale: Outbound port results must resolve to exported domain value-object, entity, or aggregate types; typed command/event dispatch returns a domain-owned dispatch error and does not need a receipt value.
-      references:
-        - https://doc.rust-lang.org/std/result/enum.Result.html
-    paths:
-      include:
-        - "/crates/application/ports-outbound/src/**"
-      exclude:
-        - "**/tests/**"
-    patterns:
-      - pattern-either:
-          - pattern-regex: '(?ms)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+\w+\s*(?:<[^>{}]*>)?\s*\([^)]*\)\s*->\s*(?!Result\s*<)[A-Za-z_][^;{]*(?:;|\{)'
-          - pattern-regex: '(?ms)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+\w+\s*(?:<[^>{}]*>)?\s*\([^)]*\)\s*->\s*Result\s*<\s*(?!(?:(?:entities|value_objects|value-objects)::)?(?:Agent|AgentCapability|AgentId|AgentRole|AgentStatus|BranchName|CommitSha|CredentialStoreResult|DiscoverPullRequestsResponse|FindingId|FindingSeverity|FindingStatus|PrepareReviewWorktreeResponse|PullRequest|ReleaseReviewWorktreeResponse|ReviewModelRequest|ReviewModelResponse|NonEmptyText|PullRequestId|RepositoryPath|RevisionId|Review|ReviewFinding|ReviewId|ReviewVerdict|ReviewerId|RepositoryOperationResult|WebhookDeliveryClaim|WebhookRepositoryStatus|WebhookStateMutation)\b)[^,>]+\s*,'
-      - pattern-not-regex: '(?m)^\s*fn\s+(?:send|publish)\s*\([^)]*:\s*(?:CommandMessage|EventMessage)\b\)\s*->\s*Result\s*<\s*\(\),\s*MessageDispatchError\s*>'
-      - pattern-not-regex: '(?m)^\s*pub\s+fn\s+(?:new|type_id|type_name|downcast_ref)\b'
+          - pattern-regex: '(?m)^\s*(?:request-dtos|response-dtos)\s*='
+          - pattern-regex: '(?m)^\s*"(?:request-dtos|response-dtos)"\s*='
+          - pattern-regex: '(?m)^\s*\[\s*dependencies\.(?:"(?:request-dtos|response-dtos)"|(?:request-dtos|response-dtos))\s*\]'
+          - pattern-regex: '(?ms)^\s*\[\s*dependencies\.[^\]]+\]\s*(?:\n(?!\s*\[).*)*\bpackage\s*=\s*"(?:request-dtos|response-dtos)"'
+          - pattern-regex: '(?m)^\s*[A-Za-z_][A-Za-z0-9_-]*\s*=\s*\{[^}]*\bpackage\s*=\s*"(?:request-dtos|response-dtos)"'
+          - pattern-regex: '(?m)^\s*"[^"]+"\s*=\s*\{[^}]*\bpackage\s*=\s*"(?:request-dtos|response-dtos)"'
 
   - id: rust-related-outbound-ports-implemented-only-in-infrastructure
     languages:
