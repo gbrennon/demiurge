@@ -42,6 +42,9 @@ The manifests may contain direct dependencies from aggregates or entities to low
 `application/ports-inbound`; presentation adapters pass primitive values to
 `ports_inbound::execute_review` rather than constructing DTOs.
 `application/ports-outbound` owns `LlmPort`, `GitHostPort`, and `VcsPort`;
-concrete implementations remain in infrastructure.
+concrete implementations remain in infrastructure. `ports-inbound` also uses
+the port-owned `ReviewModelError` in its application error enum, so its direct
+dependency on `ports-outbound` is intentional and limited to that shared
+contract error.
 
 The current runtime uses only `ReviewPort` and `LlmPort`. `GitHostPort` and `VcsPort` are constructible contracts/adapters but are not connected to review execution.
