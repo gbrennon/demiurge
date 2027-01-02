@@ -4,7 +4,10 @@ These terms describe the current architecture. **Open** marks a concept that is 
 
 - **Inbound port** — application use-case contract invoked by a presentation adapter. `ReviewPort` is active; the discovery, planning, and execution ports are declared but not production-wired.
 - **Outbound port** — application contract for an external capability, expressed with domain types. `LlmPort` is active; `GitHostPort` and `VcsPort` are constructible but disconnected from review execution.
-- **DTO** — application-boundary data-transfer object. The four request/response pairs live in `application/dtos`; the JSON-string pairs beyond `ReviewRequest`/`ReviewResponse` are contract/test scaffolding.
+- **DTO** — application-boundary data-transfer object. Request DTOs live in
+  `application/request-dtos`, response DTOs live in `application/response-dtos`;
+  the JSON-string pairs beyond `ReviewRequest`/`ReviewResponse` are
+  contract/test scaffolding.
 - **Adapter** — outer-layer implementation of a port, such as `OpenAiCompatibleLlm`, `ForgejoGitHost`, or `GitVcs`.
 - **VCS capability** — local repository operations exposed by `VcsPort`: clone, show differences, and pull the latest commit.
 - **Exchange value** — provider/VCS boundary wrapper such as `LlmRequest`, `LlmResponse`, or `VcsCommandOutput`. These package exchange data; they are not uniformly validated business values.
