@@ -38,6 +38,10 @@ The manifests may contain direct dependencies from aggregates or entities to low
 
 ## Application and adapter boundary
 
-`application/dtos` is consumed by `application/ports-inbound`; presentation adapters pass primitive values to `ports_inbound::execute_review` rather than constructing DTOs. `application/ports-outbound` owns `LlmPort`, `GitHostPort`, and `VcsPort`; concrete implementations remain in infrastructure.
+`application/request-dtos` and `application/response-dtos` are consumed by
+`application/ports-inbound`; presentation adapters pass primitive values to
+`ports_inbound::execute_review` rather than constructing DTOs.
+`application/ports-outbound` owns `LlmPort`, `GitHostPort`, and `VcsPort`;
+concrete implementations remain in infrastructure.
 
 The current runtime uses only `ReviewPort` and `LlmPort`. `GitHostPort` and `VcsPort` are constructible contracts/adapters but are not connected to review execution.
